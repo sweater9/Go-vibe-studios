@@ -3063,7 +3063,18 @@ def test_offline(browser, base):
     ctx.set_offline(True)
     pg.goto(base + "editor.html")
     check("a cached page opens while offline", pg.inner_text("h1").replace("\n", " ") == "Audio Editor")
+    pg.goto(base + "tuner?from=test")  # the live site leaves .html off addresses
+    check("an address without .html opens its saved page while offline", pg.inner_text("h1").strip() == "Instrument tuner", pg.inner_text("h1"))
+    pg.goto(base + "no-such-page")
+    check("an unknown address falls back to the home page while offline", pg.locator("#dbpm").count() == 1)
     ctx.set_offline(False)
+    ctx.close()
+    ctx = browser.new_context(service_workers="block")
+    pg = ctx.new_page()
+    pg.route(base + "cutter", lambda r: r.fulfill(path=os.path.join(ROOT, "cutter.html"), content_type="text/html"))
+    pg.goto(base + "cutter")
+    recent = pg.evaluate("() => JSON.parse(localStorage.getItem('govibe.recent') || '[]').map((x) => x.h)")
+    check("a tool opened without .html in the address is remembered", recent == ["cutter.html"], str(recent))
     ctx.close()
 
 
