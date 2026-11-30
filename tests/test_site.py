@@ -3076,6 +3076,17 @@ def test_offline(browser, base):
     recent = pg.evaluate("() => JSON.parse(localStorage.getItem('govibe.recent') || '[]').map((x) => x.h)")
     check("a tool opened without .html in the address is remembered", recent == ["cutter.html"], str(recent))
     ctx.close()
+    ctx = browser.new_context()
+    pg = ctx.new_page()
+    other = {"index", "about", "inside", "faq", "blog", "privacy", "terms", "contact", "whatsnew"}
+    tools = [f for f in PAGES if f not in other and not f.startswith("blog-")]
+    missed = []
+    for name in tools:  # every tool page, so a new one cannot be left off the list
+        pg.goto(base + name + ".html")
+        if pg.evaluate("() => (JSON.parse(localStorage.getItem('govibe.recent') || '[]')[0] || {}).h") != name + ".html":
+            missed.append(name)
+    check("every tool page is remembered in the recent tools", not missed, str(missed))
+    ctx.close()
 
 
 def test_videohub(browser, base):
