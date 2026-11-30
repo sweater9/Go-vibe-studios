@@ -37,7 +37,7 @@
   .lesson p a, .lesson li a, .lead a { text-decoration: underline; }
   .quiz { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; } .quiz fieldset { border: 0; padding: 0; margin: 0 0 12px; } .quiz legend { font-weight: 600; margin-bottom: 6px; }
   .quiz label { display: flex; gap: 8px; align-items: center; padding: 4px 0; } .qfb { font-size: 13px; margin-top: 4px; } .qfb.ok { color: var(--good); } .qfb.no { color: #fbbf24; }
-  .tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; } .ear { display: grid; gap: 10px; } .answers { display: flex; flex-wrap: wrap; gap: 8px; }
+  .tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; } .ear { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; } .ear .ctl, .ear select { max-width: 100%; min-width: 0; } .answers { display: flex; flex-wrap: wrap; gap: 8px; }
   .answers .btn[data-ok="1"] { border-color: var(--good); color: var(--good); } .answers .btn[data-ok="0"] { border-color: #fb7185; color: #fb7185; }
   .scorebox { display: flex; gap: 18px; flex-wrap: wrap; font-variant-numeric: tabular-nums; } dl.gloss dt { font-weight: 700; margin-top: 8px; } dl.gloss dd { margin: 2px 0 0; color: var(--muted); }
   .tabs2 { display: flex; gap: 8px; margin: 6px 0 14px; flex-wrap: wrap; }

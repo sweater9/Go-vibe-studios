@@ -146,12 +146,17 @@ def test_pages(browser, base):
         b = pg.evaluate(f"typeof window.{hook}")
         check(f"{name}: debug hook hidden without ?gvtest", a == "undefined" and b == "object", f"{a}/{b}")
         ctx.close()
-    for name in PAGES:  # phone width
+    for name in PAGES:  # phone widths
         ctx, pg = new_page(browser, [], viewport={"width": 390, "height": 844})
         pg.goto(base + name + ".html")
-        pg.wait_for_timeout(200)
-        ow = pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
-        check(f"{name}: no sideways scroll at 390px", ow <= 0, f"overflow {ow}px")
+        for width in (390, 360):
+            pg.set_viewport_size({"width": width, "height": 844})
+            pg.wait_for_timeout(200)
+            ow = pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
+            check(f"{name}: no sideways scroll at {width}px", ow <= 0, f"overflow {ow}px")
+        if name == "learn-music":
+            out = pg.evaluate("(() => { const s = document.querySelector('#emode'); return s.getBoundingClientRect().right - s.closest('.panel').getBoundingClientRect().right; })()")
+            check("learn-music: the ear trainer list stays inside its card", out <= 0, f"{out}px outside")
         ctx.close()
 
 
