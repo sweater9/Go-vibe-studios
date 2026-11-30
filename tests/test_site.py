@@ -13,7 +13,7 @@ from html.parser import HTMLParser
 from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PAGES = ["index", "tuner", "tomidi", "practice", "vocals", "synth", "reference", "repair", "rhythm", "editor", "video", "dj", "lessons", "learn-music", "convert", "bpm", "record", "studio", "master", "keys", "samples", "metronome", "looper", "chords", "visualizer", "cutter", "booster", "slowed", "pitch", "silence", "djedit", "whatsnew", "mono", "check", "tone", "tempo", "video-to-audio", "audio", "about", "inside", "faq", "blog", "blog-beatmatching", "blog-camelot", "blog-record-mix", "blog-slowed-reverb", "blog-change-key", "blog-cut-mp3", "blog-tune-guitar", "blog-audio-to-midi", "blog-louder", "blog-clean-audio", "blog-vertical-video", "privacy", "terms", "contact"]
+PAGES = ["index", "tuner", "tomidi", "practice", "vocals", "synth", "reference", "repair", "rhythm", "editor", "video", "dj", "lessons", "learn-music", "convert", "bpm", "record", "studio", "master", "keys", "samples", "metronome", "looper", "chords", "visualizer", "cutter", "booster", "slowed", "pitch", "silence", "djedit", "whatsnew", "mono", "check", "tags", "tone", "tempo", "video-to-audio", "audio", "about", "inside", "faq", "blog", "blog-beatmatching", "blog-camelot", "blog-record-mix", "blog-slowed-reverb", "blog-change-key", "blog-cut-mp3", "blog-tune-guitar", "blog-audio-to-midi", "blog-louder", "blog-clean-audio", "blog-vertical-video", "privacy", "terms", "contact"]
 FAILS, PASSES = [], 0
 
 
@@ -108,6 +108,18 @@ def test_static():
     check("service worker precache files all exist", pre and all(os.path.exists(os.path.join(ROOT, x)) for x in pre), str([x for x in pre if not os.path.exists(os.path.join(ROOT, x))]))
     allpre = re.findall(r"'([^']+)'", sw.split("PRECACHE")[1].split("];")[0])
     check("service worker precache has no duplicates (a duplicate makes the install fail)", len(allpre) == len(set(allpre)), str([x for x in set(allpre) if allpre.count(x) > 1]))
+    site = "https://govibemix.com/"
+    odd = []
+    for f in PAGES:  # search engines are given the addresses the live site serves, which leave .html off
+        want = site + ("" if f == "index" else f)
+        html = open(f"{ROOT}/{f}.html").read()
+        found = re.findall(r'<link rel="canonical" href="([^"]+)"', html) + re.findall(r'<meta property="og:url" content="([^"]+)"', html)
+        if any(u != want for u in found):
+            odd.append((f, found))
+    check("canonical and share addresses leave .html off", not odd, str(odd[:4]))
+    locs = re.findall(r"<loc>([^<]+)</loc>", open(f"{ROOT}/sitemap.xml").read())
+    want = {site + ("" if f == "index" else f) for f in PAGES}
+    check("the sitemap lists every page once, without .html", sorted(locs) == sorted(want), str(sorted(set(locs) ^ want)))
     check("og-image exists", os.path.exists(f"{ROOT}/icons/og-image.png"))
 
 
@@ -3089,6 +3101,145 @@ def test_offline(browser, base):
     ctx.close()
 
 
+# ---------------------------------------------------------------- MP3 tag editor
+def _safe(n):
+    return bytes([(n >> 21) & 127, (n >> 14) & 127, (n >> 7) & 127, n & 127])
+
+
+def _frame(fid, data, ver=3, flags=b"\0\0"):
+    if ver == 2:
+        return fid.encode() + len(data).to_bytes(3, "big") + data
+    return fid.encode() + (_safe(len(data)) if ver == 4 else len(data).to_bytes(4, "big")) + flags + data
+
+
+def _tag(frames, ver=3, flags=0, pad=32):
+    body = b"".join(frames) + bytes(pad)
+    return b"ID3" + bytes([ver, 0, flags]) + _safe(len(body)) + body
+
+
+def _read_tag(b):
+    """Frames of a version 2.3 or 2.4 tag as written by the editor, and the bytes after it."""
+    if b[:3] != b"ID3":
+        return 0, [], b
+    ver, n = b[3], (b[6] << 21) | (b[7] << 14) | (b[8] << 7) | b[9]
+    body, out, i = b[10:10 + n], [], 0
+    while i + 10 <= len(body) and body[i]:
+        q = body[i + 4:i + 8]
+        size = (q[0] << 21) | (q[1] << 14) | (q[2] << 7) | q[3] if ver == 4 else int.from_bytes(q, "big")
+        out.append((body[i:i + 4].decode(), body[i + 8:i + 10], body[i + 10:i + 10 + size]))
+        i += 10 + size
+    return ver, out, b[10 + n:]
+
+
+def _text(data):
+    return data[1:].decode({0: "latin-1", 1: "utf-16", 3: "utf-8"}[data[0]]).rstrip("\0")
+
+
+def test_tags(browser, base):
+    print("mp3 tag editor")
+    errs = []
+    ctx, pg = new_page(browser, errs, accept_downloads=True)
+    audio = (b"\xff\xfb\x90\x00" + bytes(413)) * 20  # 128 kbps, 44.1 kHz frames of silence
+    cues = bytes(range(256)) * 4 + b"\xff\xe0\xff\x00"
+    png = b"\x89PNG\r\n\x1a\n" + b"not really a picture"
+    jpg = b"\xff\xd8\xff\xe0" + b"new cover bytes"
+    keep = [("GEOB", b"\0application/octet-stream\0\0Cue points\0" + cues), ("PRIV", b"owner\0" + cues), ("COMM", b"\0engiTunNORM\0 0000 1111")]
+    frames = [_frame("TIT2", b"\0Old title"), _frame("TPE1", b"\x01" + "Zoë".encode("utf-16")), _frame("TALB", b"\0Old album"), _frame("COMM", b"\0eng\0First note"),
+              _frame("APIC", b"\0image/png\0\x03\0" + png)] + [_frame(i, d) for i, d in keep]
+    v1 = b"TAG" + b"Old title".ljust(30, b"\0") + b"Zoe".ljust(30, b"\0") + b"Old album".ljust(30, b"\0") + b"2001" + bytes(30) + b"\x0c"
+
+    def load(name, data):
+        pg.goto(base + "tags.html")
+        pg.set_input_files("#file", files=[{"name": name, "mimeType": "audio/mpeg", "buffer": data}])
+
+    def opened(name, data):
+        load(name, data)
+        pg.wait_for_selector("#editor:not(.hidden)", timeout=5000)
+
+    def save():
+        with pg.expect_download() as dl:
+            pg.click("#save")
+        return dl.value.suggested_filename, open(dl.value.path(), "rb").read()
+
+    def cover(name, mime, data):
+        pg.set_input_files("#picfile", files=[{"name": name, "mimeType": mime, "buffer": data}])
+        pg.wait_for_timeout(300)
+
+    opened("song.mp3", _tag(frames) + audio + v1)
+    shown = [pg.input_value(f"#t-{k}") for k in ("title", "artist", "album", "year", "comment")]
+    check("tags: the boxes show what the file holds", shown == ["Old title", "Zoë", "Old album", "2001", "First note"], str(shown))
+    check("tags: saving is off until something changes", pg.is_disabled("#save"))
+    pg.fill("#t-title", "Night Drive 東京"); pg.fill("#t-album", ""); pg.fill("#t-bpm", "124")
+    name, out = save()
+    ver, got, rest = _read_tag(out)
+    d = {}
+    for fid, _, data in got:
+        d.setdefault(fid, []).append(data)
+    check("tags: the file keeps its name and version", name == "song.mp3" and ver == 3, f"{name} {ver}")
+    check("tags: changed boxes are written", _text(d["TIT2"][0]) == "Night Drive 東京" and _text(d["TBPM"][0]) == "124" and "TALB" not in d, str(list(d)))
+    check("tags: cue points, extra comments, cover and untouched text are copied byte for byte", all(data in d.get(i, []) for i, data in keep) and d["APIC"][0].endswith(png) and d["TPE1"][0] == b"\x01" + "Zoë".encode("utf-16"))
+    check("tags: a value from the old style tag is carried across", _text(d["TYER"][0]) == "2001", str(d.get("TYER")))
+    check("tags: the sound is unchanged", rest[:-128] == audio and rest[-128:-125] == b"TAG")
+    check("tags: the old style tag is updated too", rest[-125:-95].startswith(b"Night Drive ??") and rest[-65:-35] == bytes(30) and rest[-1] == 12, repr(rest[-128:]))
+
+    opened("song.mp3", _tag(frames) + audio)
+    cover("c.jpg", "image/jpeg", jpg)
+    pics = [x for x in _read_tag(save()[1])[1] if x[0] == "APIC"]
+    check("tags: a new cover replaces the old one", len(pics) == 1 and pics[0][2] == b"\0image/jpeg\0\x03\0" + jpg, str(pics)[:200])
+    cover("c.txt", "text/plain", b"hello")
+    check("tags: a file that is not a picture is refused", "JPEG or PNG" in pg.inner_text("#status"))
+    pg.click("#picdel")
+    check("tags: the cover can be removed", not [x for x in _read_tag(save()[1])[1] if x[0] == "APIC"])
+
+    opened("bare.mp3", audio)
+    pg.fill("#t-title", "<b>Fresh</b>"); pg.fill("#t-key", "8A")
+    ver, got, rest = _read_tag(save()[1])
+    check("tags: a file with no tag gets one", ver == 3 and [x[0] for x in got] == ["TIT2", "TKEY"] and _text(got[0][2]) == "<b>Fresh</b>" and rest == audio, str(got))
+
+    four = _tag([_frame("TIT2", b"\x03Four", 4), _frame("TDRC", b"\x032020-05-01", 4), _frame("PRIV", b"o\0\xff\x00\xe0", 4)], 4, 0x80)
+    opened("four.mp3", four + audio)
+    check("tags: version 2.4 is read", pg.input_value("#t-title") == "Four" and pg.input_value("#t-year") == "2020-05-01")
+    pg.fill("#t-year", "2021")
+    ver, got, rest = _read_tag(save()[1])
+    check("tags: version 2.4 stays 2.4 and keeps unsynchronised parts marked", ver == 4 and [(i, f[1]) for i, f, _ in got] == [("TIT2", 2), ("TDRC", 0), ("PRIV", 2)] and got[2][2] == b"o\0\xff\x00\xe0" and rest == audio, str(got))
+
+    for foot in (b"3DI\x04\0\x10\0\0\0\0", b""):  # a footer that is announced, present or missing
+        base4 = _tag([_frame("TIT2", b"\x03Foot", 4)], 4, 0x10, 0)
+        opened("foot.mp3", base4 + foot + audio)
+        pg.fill("#t-title", "Feet")
+        check(f"tags: the sound stays whole when the tag footer is {'there' if foot else 'missing'}", _read_tag(save()[1])[2] == audio)
+
+    two = _tag([_frame("TT2", b"\0Two", 2), _frame("PIC", b"\0PNG\x03\0" + png, 2), _frame("GEO", keep[0][1], 2)], 2)
+    opened("two.mp3", two + audio)
+    check("tags: version 2.2 is read", pg.input_value("#t-title") == "Two")
+    pg.fill("#t-artist", "Someone")
+    ver, got, rest = _read_tag(save()[1])
+    g = {i: v for i, _, v in got}
+    check("tags: version 2.2 is updated to 2.3 with its picture and data", ver == 3 and g["APIC"] == b"\0image/png\0\x03\0" + png and g["GEOB"] == keep[0][1] and _text(g["TPE1"]) == "Someone" and rest == audio, str(list(g)))
+
+    opened("broken.mp3", _tag([_frame("TIT2", b"\0Fine"), b"TPE1\x00\x0f\xff\xff\0\0abc"]) + audio)
+    check("tags: a damaged tag is shown but cannot be saved", pg.is_visible("#warn") and pg.is_disabled("#t-title") and pg.is_disabled("#save") and pg.is_disabled("#picpick"))
+    long = bytearray(_tag([_frame("TIT2", b"\0Fine")], pad=0)); long[6:10] = _safe(len(long) - 10 + 600)  # claims to reach into the sound
+    opened("long.mp3", bytes(long) + audio)
+    check("tags: a tag that claims to reach into the sound cannot be saved", pg.is_visible("#warn") and pg.is_disabled("#t-title"))
+    short = bytearray(_tag([_frame("TIT2", b"\0Fine")])); short[6:10] = _safe(len(short) - 10 + 1)  # one byte too long
+    opened("one.mp3", bytes(short) + audio)
+    check("tags: a tag length one byte too long also stops saving", pg.is_visible("#warn") and pg.is_disabled("#t-title"))
+    load("ext.mp3", _tag([_frame("TIT2", b"\0Fine")], flags=0x40) + audio); pg.wait_for_timeout(500)
+    check("tags: an extra header with an impossible length is refused", not pg.is_visible("#editor") and "damaged" in pg.inner_text("#status"))
+    ext = (6).to_bytes(4, "big") + bytes(6)
+    opened("ext2.mp3", _tag([ext, _frame("TIT2", b"\0Behind")], flags=0x40) + audio)
+    check("tags: a tag with an extra header is read", pg.input_value("#t-title") == "Behind")
+    opened("gap.mp3", _tag([_frame("TIT2", b"\0Fine"), bytes(7), _frame("TPE1", b"\0Hidden")]) + audio)
+    check("tags: a part hidden after a gap also stops saving", pg.is_visible("#warn") and pg.is_disabled("#t-title"))
+
+    for name, data in [("wave.mp3", b"RIFF\0\0\0\0WAVEfmt " + bytes(400)), ("aac.mp3", b"\xff\xf1\x50\x80" * 200), ("m4a.mp3", b"\0\0\0\x20ftypM4A " + bytes(400)), ("flac.mp3", _tag(frames) + b"fLaC" + bytes(400)), ("empty.mp3", b"")]:
+        load(name, data); pg.wait_for_timeout(500)
+        check(f"tags: {name}, which is not an MP3, is refused", not pg.is_visible("#editor") and "MP3" in pg.inner_text("#status"), pg.inner_text("#status"))
+    check("tags: no console errors", not errs, str(errs[:3]))
+    ctx.close()
+
+
 def test_videohub(browser, base):
     print("video hub: Auto, Guided and Pro tabs")
     errs = []
@@ -4255,7 +4406,7 @@ def test_roll_plus(browser, base):
     ctx.close()
 
 
-TESTS = (test_pages, test_a11y, test_editor, test_dj, test_dj_extras, test_dj_four, test_stems, test_grid, test_controls, test_console, test_backup_history, test_tools, test_editor_dsp, test_denoise, test_record, test_studio, test_mixer, test_midi, test_sig_markers, test_studio_rec, test_tempo, test_master, test_keys_samples, test_desktop, test_learn, test_home, test_views, test_lessons, test_video, test_video_pro, test_video_basics, test_video_more, test_spectrogram, test_metronome, test_looper, test_chords, test_visualizer, test_quicktools, test_pitchtools, test_utilities, test_audio, test_videohub, test_workspace, test_session, test_tuner_midi, test_practice, test_vocals, test_synth, test_roll_plus, test_automation, test_autodj, test_transitions, test_automix_pro, test_keylock, test_mixmaker_pro, test_setrecord, test_preview, test_energy, test_mixpoints, test_djedit, test_libexport, test_setmap, test_demotracks, test_automix_view, test_demolink, test_toolsearch, test_share_link, test_favorites, test_flows, test_heropads, test_themes, test_reference, test_repair, test_rhythm, test_export_speed, test_djimport, test_mixmaker, test_offline)
+TESTS = (test_pages, test_a11y, test_editor, test_dj, test_dj_extras, test_dj_four, test_stems, test_grid, test_controls, test_console, test_backup_history, test_tools, test_editor_dsp, test_denoise, test_record, test_studio, test_mixer, test_midi, test_sig_markers, test_studio_rec, test_tempo, test_master, test_keys_samples, test_desktop, test_learn, test_home, test_views, test_lessons, test_video, test_video_pro, test_video_basics, test_video_more, test_spectrogram, test_metronome, test_looper, test_chords, test_visualizer, test_quicktools, test_pitchtools, test_utilities, test_audio, test_tags, test_videohub, test_workspace, test_session, test_tuner_midi, test_practice, test_vocals, test_synth, test_roll_plus, test_automation, test_autodj, test_transitions, test_automix_pro, test_keylock, test_mixmaker_pro, test_setrecord, test_preview, test_energy, test_mixpoints, test_djedit, test_libexport, test_setmap, test_demotracks, test_automix_view, test_demolink, test_toolsearch, test_share_link, test_favorites, test_flows, test_heropads, test_themes, test_reference, test_repair, test_rhythm, test_export_speed, test_djimport, test_mixmaker, test_offline)
 
 
 def main():

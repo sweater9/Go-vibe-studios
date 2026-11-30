@@ -12,7 +12,7 @@
     'master.html': 'lufs loudness limiter streaming', 'reference.html': 'compare mix eq', 'repair.html': 'clicks hum clipping noise fix', 'rhythm.html': 'timing taps trainer',
     'convert.html': 'mp3 wav format', 'tomidi.html': 'notes melody hum transcribe', 'dj.html': 'mix automix decks turntable crossfade transitions set', 'bpm.html': 'tempo key camelot detect',
     'lessons.html': 'learn dj beatmatching tutorial', 'learn-music.html': 'learn theory ear training production tutorial', 'djedit.html': 'extend radio edit loop',
-    'silence.html': 'gaps quiet trim', 'mono.html': 'stereo channels mixdown', 'tone.html': 'sine square sweep frequency', 'tempo.html': 'bpm milliseconds ms delay time reverb lfo hz dotted triplet note length converter calculator', 'video-to-audio.html': 'extract mp3 wav sound from video'
+    'silence.html': 'gaps quiet trim', 'mono.html': 'stereo channels mixdown', 'tone.html': 'sine square sweep frequency', 'tempo.html': 'bpm milliseconds ms delay time reverb lfo hz dotted triplet note length converter calculator', 'video-to-audio.html': 'extract mp3 wav sound from video', 'tags.html': 'id3 metadata title artist album genre cover art artwork picture mp3 library'
   };
   /* Plain words people use for what they want, mapped to tools. Local only, no AI. */
   const INTENTS = [
@@ -42,6 +42,7 @@
     [['radio edit', 'extend', 'dj edit', 'longer version', 'shorter version'], ['djedit.html']],
     [['visualizer', 'visualiser', 'lyric video', 'waveform video', 'music video'], ['visualizer.html']],
     [['compare', 'reference', 'like another song', 'match another'], ['reference.html']],
+    [['tags', 'tag editor', 'metadata', 'id3', 'cover art', 'album art', 'artwork', 'artist name', 'song info', 'track info'], ['tags.html']],
     [['edit', 'editor', 'fade', 'normalize', 'normalise', 'eq'], ['editor.html']]
   ];
   const STOP = new Set(['a', 'an', 'the', 'my', 'me', 'to', 'of', 'i', 'it', 'is', 'in', 'on', 'for', 'and', 'or', 'how', 'do', 'can', 'want', 'need', 'with', 'some', 'your', 'please', 'make', 'get']);

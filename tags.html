@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MP3 tag editor — GoVibeMix</title>
+<meta name="description" content="Edit the title, artist, album, BPM, key and cover art of an MP3. The sound is not changed. Free, private, nothing uploaded.">
+<link rel="canonical" href="https://govibemix.com/tags">
+<meta name="theme-color" content="#0b0b14">
+<link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="GoVibeMix">
+<meta property="og:title" content="MP3 tag editor — GoVibeMix">
+<meta property="og:description" content="Change the title, artist and cover art of an MP3. Free, private, nothing uploaded.">
+<meta property="og:url" content="https://govibemix.com/tags">
+<meta property="og:image" content="https://govibemix.com/icons/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="css/style.css">
+<script src="js/theme.js"></script>
+<style>
+.tgrid { display: grid; grid-template-columns: 220px 1fr; gap: 18px; margin: 12px 0; align-items: start; }
+.coverbox { display: grid; gap: 8px; }
+#cover, #nocover { width: 100%; aspect-ratio: 1; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); }
+#cover { object-fit: contain; }
+#nocover { display: flex; align-items: center; justify-content: center; text-align: center; padding: 12px; color: var(--muted); font-size: 14px; }
+.fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.fields label.ctl { min-width: 0; }
+.fields .wide { grid-column: 1 / -1; }
+.fields input { min-height: 42px; }
+#fname { margin: 0; font-size: 20px; overflow-wrap: anywhere; }
+#warn { border: 1px solid var(--warn); border-radius: 10px; padding: 10px 12px; line-height: 1.45; }
+@media (max-width: 700px) { .tgrid { grid-template-columns: 1fr; } .coverbox { max-width: 260px; width: 100%; margin: 0 auto; } }
+@media (max-width: 420px) { .fields { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body data-tool="tags">
+<a class="skip" href="#main">Skip to content</a>
+<nav class="nav" aria-label="Main">
+  <a class="brand" href="index.html"><img src="icons/favicon.svg" alt="" width="26" height="26">Go<span>Vibe</span>Mix</a>
+  <a class="link" href="studio.html">Studio</a>
+  <a class="link" href="editor.html">Audio Editor</a>
+  <a class="link" href="video.html">Video</a>
+  <a class="link" href="dj.html">DJ</a>
+  <a class="link" href="lessons.html">Learn</a>
+  <a class="link" href="index.html#tools">All tools</a>
+</nav>
+
+<main id="main" tabindex="-1" class="wrap">
+  <h1>MP3 tag editor</h1>
+  <p class="lead">Fix the title, artist, album, BPM, key and cover art that players and DJ software show. The sound is not touched, and your file stays on this device.</p>
+  <div class="panel">
+    <div class="drop" id="drop" data-input="file" role="button" tabindex="0"><strong>Drop an MP3 here</strong> or press to choose one<p class="status">One file at a time.</p></div>
+    <input type="file" id="file" accept=".mp3,audio/mpeg" hidden aria-label="MP3 file to edit">
+    <div id="editor" class="hidden">
+      <h2 id="fname"></h2>
+      <p class="status" id="finfo"></p>
+      <p id="warn" class="hidden" role="alert"></p>
+      <div class="tgrid">
+        <div class="coverbox">
+          <img id="cover" class="hidden" alt="Cover picture of this file">
+          <div id="nocover">No cover picture</div>
+          <button type="button" class="btn" id="picpick">Choose picture</button>
+          <button type="button" class="btn" id="picdel" disabled>Remove picture</button>
+          <input type="file" id="picfile" accept="image/jpeg,image/png,.jpg,.jpeg,.png" hidden aria-label="Cover picture, JPEG or PNG">
+          <p class="status" id="picnote"></p>
+        </div>
+        <div class="fields">
+          <label class="ctl wide">Title<input type="text" id="t-title" autocomplete="off"></label>
+          <label class="ctl wide">Artist<input type="text" id="t-artist" autocomplete="off"></label>
+          <label class="ctl">Album<input type="text" id="t-album" autocomplete="off"></label>
+          <label class="ctl">Album artist<input type="text" id="t-albumartist" autocomplete="off"></label>
+          <label class="ctl">Track number<input type="text" id="t-track" autocomplete="off"></label>
+          <label class="ctl">Year<input type="text" id="t-year" autocomplete="off" inputmode="numeric"></label>
+          <label class="ctl">Genre<input type="text" id="t-genre" autocomplete="off"></label>
+          <label class="ctl">BPM<input type="text" id="t-bpm" autocomplete="off" inputmode="decimal"></label>
+          <label class="ctl">Musical key<input type="text" id="t-key" autocomplete="off"></label>
+          <label class="ctl">Composer<input type="text" id="t-composer" autocomplete="off"></label>
+          <label class="ctl wide">Comment<input type="text" id="t-comment" autocomplete="off"></label>
+        </div>
+      </div>
+      <div class="row"><button type="button" class="btn primary" id="save" disabled>Save MP3</button><button type="button" class="btn" id="again">Open another file</button><a class="btn" href="bpm.html">Find BPM and key</a></div>
+      <p class="status" id="saved" role="status"></p>
+    </div>
+    <p class="status" id="status" role="status"></p>
+  </div>
+  <p class="status">Saving makes a new copy and leaves your original as it is. Anything you do not change, such as cue points and ratings stored by DJ software, is copied across.</p>
+</main>
+</main>
+<footer>GoVibeMix · <nav aria-label="Footer" class="fnav"><a href="about.html">About</a> · <a href="inside.html">What's inside</a> · <a href="faq.html">FAQ</a> · <a href="whatsnew.html">What's new</a> · <a href="blog.html">Blog</a> · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a> · <a href="contact.html">Contact</a></nav></footer>
+<script src="js/quick.js"></script>
+<script src="js/tags.js"></script>
+<script src="js/pwa.js"></script>
+</body>
+</html>

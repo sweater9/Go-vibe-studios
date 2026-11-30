@@ -113,6 +113,13 @@ footer a:hover { color: var(--text); }
   .grid { grid-template-columns: 1fr; }
   label.ctl { min-width: 0; }
 }
+/* tick boxes on phones and touch screens: the whole line is the target, so keep it tall enough for a finger */
+@media (max-width: 700px), (pointer: coarse) {
+  label:has(input[type=checkbox]), label:has(input[type=radio]) { min-height: 36px; }
+  label.ctl:has(input[type=checkbox]) { justify-content: center; }
+  label.row:has(> input[type=checkbox]) { flex-wrap: nowrap; } /* long text wraps beside its box, not below it */
+  label.row > input[type=checkbox] { flex: none; }
+}
 
 /* contrast + heading fixes (white text needs >= 4.5:1) */
 .btn.primary { background: linear-gradient(90deg, #7547ea, #6d4de0); }
