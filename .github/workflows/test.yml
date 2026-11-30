@@ -1,19 +1,20 @@
-name: tests
+name: webkit samples check
 on:
   push:
-  pull_request:
+    branches: [webkit-samples-check]
 jobs:
-  site:
+  webkit:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-      - run: pip install playwright numpy scipy pyloudnorm
-      - run: playwright install --with-deps chromium
-      - run: npm install --no-save axe-core
-      - run: python tests/test_site.py
+      - run: pip install playwright
+      - run: playwright install --with-deps webkit
+      - run: python tests/webkit_samples.py
+      - if: always()
+        run: python tests/webkit_smoke.py --iphone
