@@ -594,12 +594,12 @@
     const t0 = performance.now(), tick = setInterval(() => { btn.textContent = '■ Stop recording (' + Math.round((performance.now() - t0) / 1000) + ' s)'; }, 500);
     stream.getVideoTracks()[0].addEventListener('ended', () => stopScreen());
     rec.onstop = async () => {
-      clearInterval(tick); stream.getTracks().forEach((t) => t.stop()); scr = null; btn.textContent = idle;
+      clearInterval(tick); stream.getTracks().forEach((t) => t.stop()); scr = null; if (window.GVAwake) GVAwake.set('video-capture', false); btn.textContent = idle;
       if (preview) { const pv = $('campreview'); pv.srcObject = null; pv.classList.add('hidden'); }
       const type = rec.mimeType || mime || 'video/webm', blob = new Blob(chunks, { type }); if (blob.size < 1000) return say('Nothing was recorded.');
       await addFile(new File([blob], nameBase + ' ' + (clips.filter((c) => c.name.indexOf(nameBase) === 0).length + 1) + (/mp4/.test(type) ? '.mp4' : '.webm'), { type }));
     };
-    btn.textContent = '■ Stop recording (0 s)'; rec.start(500); say(stopNote(kind));
+    btn.textContent = '■ Stop recording (0 s)'; rec.start(500); if (window.GVAwake) GVAwake.set('video-capture', true); say(stopNote(kind));
   }
   $('screen').onclick = () => capture($('screen'), '● Record screen', 'screen', () => navigator.mediaDevices.getDisplayMedia({ video: true, audio: $('screenaud').checked }), 'Screen recording');
   $('camera').onclick = () => capture($('camera'), '● Record camera', 'camera', () => navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 } }, audio: true }), 'Camera recording', true);
@@ -615,12 +615,12 @@
     vrec = { rec }; rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     const t0 = performance.now(), tick = setInterval(() => { btn.textContent = '■ Stop (' + Math.round((performance.now() - t0) / 1000) + ' s)'; }, 500);
     rec.onstop = async () => {
-      clearInterval(tick); stream.getTracks().forEach((t) => t.stop()); vrec = null; btn.textContent = '● Record voiceover'; pause();
+      clearInterval(tick); stream.getTracks().forEach((t) => t.stop()); vrec = null; if (window.GVAwake) GVAwake.set('voiceover', false); btn.textContent = '● Record voiceover'; pause();
       const blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' }); if (blob.size < 500) return say('Nothing was recorded.');
       try { const buf = await ctx.decodeAudioData(await blob.arrayBuffer()); voices.push({ buf, file: blob, start, name: 'Voiceover ' + (voices.length + 1), src: null }); refresh(); say('Voiceover added at ' + fmt(start) + '. Play the video to hear it.'); }
       catch (_) { say('Could not read the recording.'); }
     };
-    btn.textContent = '■ Stop (0 s)'; rec.start(250); if (tl >= total() - 0.05) seek(0); play(); say('Recording the voiceover. Speak now, then press Stop.');
+    btn.textContent = '■ Stop (0 s)'; rec.start(250); if (window.GVAwake) GVAwake.set('voiceover', true); if (tl >= total() - 0.05) seek(0); play(); say('Recording the voiceover. Speak now, then press Stop.');
     const end = setInterval(() => { if (!vrec) return clearInterval(end); if (!playing && !exporting) { clearInterval(end); if (vrec.rec.state !== 'inactive') vrec.rec.stop(); } }, 300);
   }
   $('vorec').onclick = recordVoice;
@@ -794,6 +794,10 @@
   }
   async function exportVideo() {
     if (!clips.length || exporting) return null;
+    if (window.GVAwake) GVAwake.set('video-export', true);
+    try { return await makeExport(); } finally { if (window.GVAwake) GVAwake.set('video-export', false); }
+  }
+  async function makeExport() {
     if ($('xfmt').value === 'gif') return exportGif();
     const wav = $('xfmt').value === 'wav', slow = clips.some((c) => c.speed !== 1 || c.speed2 !== 1);
     if (wav) {

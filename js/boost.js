@@ -13,9 +13,12 @@
   }
   const db = (x) => (x > 1e-6 ? 20 * Math.log10(x) : -120);
   const peakOf = (b) => { let m = 0; for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c); for (let i = 0; i < d.length; i++) { const v = Math.abs(d[i]); if (v > m) m = v; } } return m; };
-  async function open(f) {
-    try { say('Reading ' + f.name + '…'); stop(); buf = await Q.decode(f); } catch (e) { return say('Could not read that file: ' + ((e && e.message) || 'unknown error')); }
-    name = Q.clean(f.name); peakIn = peakOf(buf); $('bmain').classList.remove('hidden'); $('bdrop').classList.add('hidden'); readout(); say(name + ' · ' + Q.fmt(buf.duration) + '. Loudest peak ' + db(peakIn).toFixed(1) + ' dBFS.');
+  const batch = Q.batch({ host: $('bmain'), say, settings: P, format: () => $('bfmt').value, suffix: () => ' boosted', zipName: 'GoVibeMix boosted.zip', work: (b, p) => render(b, p) });
+  async function open(f, all) {
+    const many = all && all.length > 1 ? all : null; let first = f, bad = null; stop(); off = 0;
+    for (const x of many || [f]) { try { say('Reading ' + x.name + '…'); buf = await Q.decode(x); first = x; bad = null; break; } catch (e) { bad = e; } }
+    if (bad) return say('Could not read that file: ' + ((bad && bad.message) || 'unknown error'));
+    name = Q.clean(first.name); peakIn = peakOf(buf); $('bmain').classList.remove('hidden'); $('bdrop').classList.add('hidden'); $('bgo').classList.toggle('hidden', !!many); batch.set(many); readout(); say(name + ' · ' + Q.fmt(buf.duration) + '. Loudest peak ' + db(peakIn).toFixed(1) + ' dBFS.');
   }
   Q.hook($('bdrop'), open);
   const readout = () => { const p = P(); $('vv').textContent = (p.vol > 0 ? '+' : '') + p.vol + ' dB'; $('vb').textContent = (p.bass > 0 ? '+' : '') + p.bass + ' dB'; $('vt').textContent = (p.treb > 0 ? '+' : '') + p.treb + ' dB'; };
@@ -29,8 +32,8 @@
   }
   $('bplay').onclick = () => play(false); $('bplayo').onclick = () => { stop(); play(true); };
   $('brestart').onclick = () => { stop(); off = 0; };
-  async function render() {
-    const p = P(), r = buf.sampleRate, oc = new OfflineAudioContext(p.mono ? 1 : buf.numberOfChannels, buf.length, r), s = oc.createBufferSource(); s.buffer = buf; const ch = chain(oc, oc.destination, p); s.connect(ch.in); s.start(); const out = await oc.startRendering();
+  async function render(b = buf, p = P()) {
+    const r = b.sampleRate, oc = new OfflineAudioContext(p.mono ? 1 : b.numberOfChannels, b.length, r), s = oc.createBufferSource(); s.buffer = b; const ch = chain(oc, oc.destination, p); s.connect(ch.in); s.start(); const out = await oc.startRendering();
     const chs = [...Array(out.numberOfChannels)].map((_, i) => out.getChannelData(i)); let m = 0; chs.forEach((d) => { for (let i = 0; i < d.length; i++) { const v = Math.abs(d[i]); if (v > m) m = v; } });
     if (p.norm && m > 1e-6) { const k = Math.pow(10, -1 / 20) / m; chs.forEach((d) => { for (let i = 0; i < d.length; i++) d[i] *= k; }); m *= k; }
     return { chs, rate: r, peak: m };
@@ -40,6 +43,6 @@
     try { const { chs, rate, peak } = await render(), f = $('bfmt').value, blob = await Q.encode(chs, rate, f, 192, (x) => say('Encoding MP3… ' + Math.round(x * 100) + '%')); Q.save(blob, name + ' boosted.' + f); say('Saved ' + name + ' boosted.' + f + '. New peak ' + db(peak).toFixed(1) + ' dBFS (was ' + db(peakIn).toFixed(1) + ').'); return { blob, peak }; }
     catch (e) { say('Could not save: ' + e.message); } finally { $('bgo').disabled = false; }
   }
-  $('bgo').onclick = save; $('bagain').onclick = () => { stop(); off = 0; buf = null; $('bmain').classList.add('hidden'); $('bdrop').classList.remove('hidden'); say(''); };
-  if (/[?&]gvtest\b/.test(location.search)) window.__boost = { open, render, save, peakOf, get buf() { return buf; }, set: (v, b, t) => { $('bvol').value = v; $('bbass').value = b; $('btreb').value = t; readout(); } };
+  $('bgo').onclick = save; $('bagain').onclick = () => { stop(); off = 0; buf = null; batch.set(null); $('bmain').classList.add('hidden'); $('bdrop').classList.remove('hidden'); say(''); };
+  if (/[?&]gvtest\b/.test(location.search)) window.__boost = { open, render, save, peakOf, batch, get buf() { return buf; }, set: (v, b, t) => { $('bvol').value = v; $('bbass').value = b; $('btreb').value = t; readout(); } };
 })();

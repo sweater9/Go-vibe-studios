@@ -173,10 +173,10 @@
     const mp4 = /mp4/.test(mt); return { blob: new Blob(parts, { type: mp4 ? 'video/mp4' : 'video/webm' }), kind: mp4 ? 'mp4' : 'webm', W, H };
   }
   async function exportVideo() {
-    if (busy || !buf) return null; busy = true; cancelled = false; pause(); $('xgo').disabled = true; $('xcancel').classList.remove('hidden'); $('xprog').classList.remove('hidden'); $('xprog').value = 0; $('xout').classList.add('hidden'); $('xdl').classList.add('hidden');
+    if (busy || !buf) return null; busy = true; if (window.GVAwake) GVAwake.set('visualizer', true); cancelled = false; pause(); $('xgo').disabled = true; $('xcancel').classList.remove('hidden'); $('xprog').classList.remove('hidden'); $('xprog').value = 0; $('xout').classList.add('hidden'); $('xdl').classList.add('hidden');
     let res = null; const t0 = performance.now();
     try { if (fast()) res = await exportFast(); if (!res) res = await exportLive(); } catch (e) { say('The video could not be made (' + ((e && e.message) || 'error') + ').'); res = 'error'; }
-    busy = false; $('xgo').disabled = false; $('xcancel').classList.add('hidden'); $('xprog').classList.add('hidden');
+    busy = false; if (window.GVAwake) GVAwake.set('visualizer', false); $('xgo').disabled = false; $('xcancel').classList.add('hidden'); $('xprog').classList.add('hidden');
     if (res === 'cancelled') { say('Export cancelled.'); return null; }
     if (res === 'error') return null;
     if (!res) { say('This browser cannot make video files. Try a current Chrome, Edge or Safari.'); return null; }

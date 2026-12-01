@@ -55,7 +55,7 @@
     rec = { track: track.id, recFrom, recTo, punch, lat, l: [], total: 0, finishing: false };
     m.node.port.onmessage = (e) => { if (!rec) return; if (e.data.l) { rec.l.push(e.data.l); rec.total += e.data.l.length; } if (e.data.done) finish(); };
     m.node.port.postMessage({ cmd: 'arm', at, end });
-    store.set(String(Math.round(latency() * 1000)));
+    store.set(String(Math.round(latency() * 1000))); if (window.GVAwake) GVAwake.set('studio', true);
     $('rec').setAttribute('aria-pressed', 'true'); $('rec').textContent = '■ Stop recording';
     say(punch ? 'Recording will start at ' + fmt(recFrom) + ' and stop at ' + fmt(recTo) + '.' : delay ? 'Count in, then recording.' : 'Recording…');
   }
@@ -79,7 +79,7 @@
     t.clips = out; return touched;
   }
   function finish() {
-    const r = rec; if (!r) return; rec = null; const api = S(), ctx = api.ctx();
+    const r = rec; if (!r) return; rec = null; if (window.GVAwake) GVAwake.set('studio', false); const api = S(), ctx = api.ctx();
     $('rec').setAttribute('aria-pressed', 'false'); $('rec').textContent = '● Record'; if (!testing) closeMic();
     if (api.playing) api.stop();
     const rate = ctx.sampleRate, n = r.total; if (n < rate * 0.05) return say('Nothing was recorded.');

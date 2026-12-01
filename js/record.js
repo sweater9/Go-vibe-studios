@@ -49,12 +49,12 @@
   function begin() {
     chunks = []; frames = 0;
     node.port.onmessage = (e) => { const m = e.data; if (m.l) { chunks.push(m.l); frames += m.l.length; } else if (m.done) done(); };
-    node.port.postMessage('start'); rec = true; t0 = Date.now();
+    node.port.postMessage('start'); rec = true; t0 = Date.now(); if (window.GVAwake) GVAwake.set('record', true);
     $('rec').textContent = '■ Stop'; $('rec').classList.add('rec-on'); $('dev').disabled = true;
     timer = setInterval(() => { const s = (Date.now() - t0) / 1000; $('time').textContent = fmt(s); if (s > MAX_SECS) stop(); }, 100);
     say('Recording…');
   }
-  function stop() { if (!rec) return; node.port.postMessage('flush'); clearInterval(timer); rec = false; }
+  function stop() { if (!rec) return; node.port.postMessage('flush'); clearInterval(timer); rec = false; if (window.GVAwake) GVAwake.set('record', false); }
   function done() {
     const blob = wavBlob(chunks, ctx.sampleRate); seq++;
     takes.push({ id: seq, name: 'Take ' + seq, blob, url: URL.createObjectURL(blob), secs: frames / ctx.sampleRate });

@@ -57,6 +57,21 @@ input[type=text], input[type=url], .ctl input[type=number] { background: var(--b
 .drop.over, .drop:hover { border-color: var(--accent); color: var(--text); background: #8b5cf611; }
 canvas.wave { width: 100%; height: 180px; display: block; background: #07070f; border-radius: 10px; border: 1px solid var(--line); cursor: crosshair; touch-action: none; }
 .time { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px; }
+.batch { margin-top: 12px; }
+.batchlist { list-style: none; margin: 0 0 12px; padding: 0; max-height: 260px; overflow-y: auto; }
+.batchlist li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+.bname { overflow-wrap: anywhere; min-width: 0; }
+.bstate { color: var(--muted); }
+.bstate.bad { color: #fb7185; }
+.openpicks { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.btn.openpick { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; }
+.openpick span { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.holdbtn { min-width: 150px; min-height: 48px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.btn.holdbtn.held { background: #f43f5e; border-color: #fda4af; color: #14000a; }
+.markrow { flex: 1; }
+.markfield { display: flex; align-items: center; gap: 6px; }
+#marks { max-height: 340px; }
+.markfield input { width: 84px; background: var(--bg); border: 1px solid var(--line); color: var(--text); padding: 8px 10px; border-radius: 10px; font: inherit; }
 .status { color: var(--muted); font-size: 13px; min-height: 18px; }
 .hidden { display: none !important; }
 

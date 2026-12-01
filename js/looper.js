@@ -95,12 +95,12 @@
   function startTransport(fromRecord) {
     updateLen(); const cin = fromRecord && !layers.length && $('cin').checked;
     countBeats = cin ? num() : 0; T0 = ctx.currentTime + 0.15 + countBeats * beatSecs; nextBeat = -countBeats; running = true;
-    schedule(); sched = setInterval(schedule, 25);
+    schedule(); sched = setInterval(schedule, 25); if (window.GVAwake) GVAwake.set('looper', true);
     for (const l of layers) startLayer(l);
     syncButtons();
   }
   function stopTransport() {
-    running = false; clearInterval(sched); for (const l of layers) stopLayer(l);
+    running = false; clearInterval(sched); if (window.GVAwake) GVAwake.set('looper', false); for (const l of layers) stopLayer(l);
     if (pending) cancelRecording();
     $('lpbar').className = 'lpbar'; $('lpfill').style.width = '0'; $('lpinfo').textContent = 'Stopped'; syncButtons();
   }

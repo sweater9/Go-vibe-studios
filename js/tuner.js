@@ -31,9 +31,9 @@
     } catch (e) { $('status').textContent = e && e.name === 'NotAllowedError' ? 'Microphone access was blocked. Allow it in your browser settings and try again.' : 'No microphone was found.'; return; }
     ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') await ac.resume();
     an = ac.createAnalyser(); an.fftSize = 4096; buf = new Float32Array(an.fftSize); ac.createMediaStreamSource(stream).connect(an);
-    timer = setInterval(tick, 60); $('go').textContent = 'Stop listening'; $('go').setAttribute('aria-pressed', 'true'); $('status').textContent = 'Listening. Play one note at a time.';
+    timer = setInterval(tick, 60); if (window.GVAwake) GVAwake.set('tuner', true); $('go').textContent = 'Stop listening'; $('go').setAttribute('aria-pressed', 'true'); $('status').textContent = 'Listening. Play one note at a time.';
   }
-  function stop() { clearInterval(timer); timer = 0; if (stream) stream.getTracks().forEach((t) => t.stop()); stream = null; $('go').textContent = 'Start tuning'; $('go').setAttribute('aria-pressed', 'false'); $('status').textContent = 'Stopped.'; show(null); }
+  function stop() { clearInterval(timer); timer = 0; if (window.GVAwake) GVAwake.set('tuner', false); if (stream) stream.getTracks().forEach((t) => t.stop()); stream = null; $('go').textContent = 'Start tuning'; $('go').setAttribute('aria-pressed', 'false'); $('status').textContent = 'Stopped.'; show(null); }
   $('go').onclick = () => (timer ? stop() : start()); $('inst').onchange = strings; $('a4').onchange = () => { $('a4').value = a4(); };
   window.addEventListener('pagehide', () => { stop(); stopTone(); });
   strings(); show(null);

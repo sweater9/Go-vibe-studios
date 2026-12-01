@@ -90,11 +90,11 @@
     if (!master) { master = ctx.createGain(); master.connect(ctx.destination); }
     master.gain.value = vol; ctx.resume();
     beat = 0; tick = 0; bar = 0; queue = []; nextTime = ctx.currentTime + 0.08; running = true;
-    schedule(); timer = setInterval(schedule, EVERY);
+    schedule(); timer = setInterval(schedule, EVERY); if (window.GVAwake) GVAwake.set('metronome', true);
     $('go').textContent = '■ Stop'; $('go').classList.add('rec-on'); $('status').textContent = '';
   }
   function stop() {
-    running = false; clearInterval(timer); queue = [];
+    running = false; clearInterval(timer); queue = []; if (window.GVAwake) GVAwake.set('metronome', false);
     $('go').textContent = '▶ Start'; $('go').classList.remove('rec-on');
     for (const d of $('beats').children) d.classList.remove('on');
   }

@@ -101,13 +101,13 @@
     node.port.postMessage({ cmd: 'arm', at: Math.round(start * c.sampleRate) });
     for (let i = 0; i < count; i++) tick(t0 + i * beat, i === 0);
     let bs = null; if (backing) { bs = c.createBufferSource(); const g = c.createGain(); g.gain.value = +$('bvol').value / 100; bs.buffer = backing; bs.connect(g).connect(c.destination); bs.start(start); }
-    recState = { src, bs, t0: start, mute }; $('rec').textContent = '■ Stop'; $('rec').classList.add('rec-on'); say(count ? 'Count in…' : 'Recording…'); recState.timer = setInterval(() => { const s = c.currentTime - start; say(s < 0 ? 'Count in…' : 'Recording ' + Q.fmt(s)); }, 200);
+    recState = { src, bs, t0: start, mute }; if (window.GVAwake) GVAwake.set('vocals', true); $('rec').textContent = '■ Stop'; $('rec').classList.add('rec-on'); say(count ? 'Count in…' : 'Recording…'); recState.timer = setInterval(() => { const s = c.currentTime - start; say(s < 0 ? 'Count in…' : 'Recording ' + Q.fmt(s)); }, 200);
   }
   const tick = (t, acc) => { const c = AC(), o = c.createOscillator(), g = c.createGain(); o.frequency.value = acc ? 1500 : 1000; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.4, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05); o.connect(g).connect(c.destination); o.start(t); o.stop(t + 0.06); };
   function stopRecording() { if (!recState) return; clearInterval(recState.timer); try { recState.bs && recState.bs.stop(); } catch (_) { /* ended */ } node.port.postMessage('flush'); }
   function finishRecording(chunks, c) {
     const n = chunks.reduce((s, x) => s + x.length, 0), all = new Float32Array(n); let o = 0; chunks.forEach((x) => { all.set(x, o); o += x.length; });
-    try { recState.src.disconnect(); node.disconnect(); } catch (_) { /* gone */ } stream.getTracks().forEach((t) => t.stop()); stream = null; node = null; recState = null; $('rec').textContent = '● Record a take'; $('rec').classList.remove('rec-on');
+    if (window.GVAwake) GVAwake.set('vocals', false); try { recState.src.disconnect(); node.disconnect(); } catch (_) { /* gone */ } stream.getTracks().forEach((t) => t.stop()); stream = null; node = null; recState = null; $('rec').textContent = '● Record a take'; $('rec').classList.remove('rec-on');
     if (n < c.sampleRate * 0.3) return say('That take was too short to keep.');
     const lat = clamp(-((c.baseLatency || 0) + (c.outputLatency || 0)), -0.3, 0), t = addTake(all, c.sampleRate, 'Take ' + nextId, lat); say('Saved ' + t.name + '. Listen to it, then record another or build your best take below.');
   }

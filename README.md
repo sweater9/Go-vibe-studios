@@ -44,6 +44,13 @@ Push to GitHub, then connect the repo to Cloudflare Pages, GitHub Pages or Verce
 - Later: stem separation (needs a verified model and file-upload route), key detection for tracks.
 - Sharing and accounts (not started; not needed for the free tools).
 
+## Open a file, batches, bleep tool and screen awake
+
+- **Bleep tool** (`bleep.html`, `js/bleep.js`): marks are made by hand (drag on the waveform, type times, or hold a button or the B key during playback) and replaced with a sine beep or silence; the 8 ms click guard fades sit outside each mark.
+- **Batches** (`GVQuick.batch` in `js/quick.js`): the booster, silence remover and mono tool process several files one at a time with one set of settings and save a ZIP.
+- **Open a file** (`open.html`, `js/open.js`, `js/handoff.js`): the manifest declares `file_handlers` (desktop Chrome and Edge) and `share_target` (installed app on Android, desktop Chrome). The shared POST is answered by `sw.js` and stored in IndexedDB; the tool page (see the end of `js/pwa.js`) puts it in its own file box. If the service worker has been removed while the app stays installed, a share would reach the host as an ordinary POST. iPhone Safari offers neither feature.
+- **Screen awake** (`GVAwake` in `js/pwa.js`): a Screen Wake Lock held while an export, recording, loop, metronome or tuner is running.
+
 ## Notes
 
 - The music generator keeps users' API keys in their browser only; the optional proxy does not store or log them.

@@ -13,7 +13,7 @@ from html.parser import HTMLParser
 from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PAGES = ["index", "tuner", "tomidi", "practice", "vocals", "synth", "reference", "repair", "rhythm", "editor", "video", "dj", "lessons", "learn-music", "convert", "bpm", "record", "studio", "master", "keys", "samples", "metronome", "looper", "chords", "visualizer", "cutter", "booster", "slowed", "pitch", "silence", "djedit", "whatsnew", "mono", "check", "tags", "tone", "tempo", "video-to-audio", "audio", "about", "inside", "faq", "blog", "blog-beatmatching", "blog-camelot", "blog-record-mix", "blog-slowed-reverb", "blog-change-key", "blog-cut-mp3", "blog-tune-guitar", "blog-audio-to-midi", "blog-louder", "blog-clean-audio", "blog-vertical-video", "privacy", "terms", "contact"]
+PAGES = ["index", "tuner", "tomidi", "practice", "vocals", "synth", "reference", "repair", "rhythm", "editor", "video", "dj", "lessons", "learn-music", "convert", "bpm", "record", "studio", "master", "keys", "samples", "metronome", "looper", "chords", "visualizer", "cutter", "booster", "slowed", "pitch", "silence", "djedit", "whatsnew", "mono", "bleep", "open", "check", "tags", "tone", "tempo", "video-to-audio", "audio", "about", "inside", "faq", "blog", "blog-beatmatching", "blog-camelot", "blog-record-mix", "blog-slowed-reverb", "blog-change-key", "blog-cut-mp3", "blog-tune-guitar", "blog-audio-to-midi", "blog-louder", "blog-clean-audio", "blog-vertical-video", "privacy", "terms", "contact"]
 FAILS, PASSES = [], 0
 
 
@@ -4412,7 +4412,238 @@ def test_roll_plus(browser, base):
     ctx.close()
 
 
-TESTS = (test_pages, test_a11y, test_editor, test_dj, test_dj_extras, test_dj_four, test_stems, test_grid, test_controls, test_console, test_backup_history, test_tools, test_editor_dsp, test_denoise, test_record, test_studio, test_mixer, test_midi, test_sig_markers, test_studio_rec, test_tempo, test_master, test_keys_samples, test_desktop, test_learn, test_home, test_views, test_lessons, test_video, test_video_pro, test_video_basics, test_video_more, test_spectrogram, test_metronome, test_looper, test_chords, test_visualizer, test_quicktools, test_pitchtools, test_utilities, test_audio, test_tags, test_videohub, test_workspace, test_session, test_tuner_midi, test_practice, test_vocals, test_synth, test_roll_plus, test_automation, test_autodj, test_transitions, test_automix_pro, test_keylock, test_mixmaker_pro, test_setrecord, test_preview, test_energy, test_mixpoints, test_djedit, test_libexport, test_setmap, test_demotracks, test_automix_view, test_demolink, test_toolsearch, test_share_link, test_favorites, test_flows, test_heropads, test_themes, test_reference, test_repair, test_rhythm, test_export_speed, test_djimport, test_mixmaker, test_offline)
+# ---------------------------------------------------------------- batches, bleep tool, open a file, screen awake
+def _wav_file(path, seconds=1.0, sr=44100, channels=2, quiet_middle=False, freq=330):
+    import math, wave
+    n = int(seconds * sr)
+    frames = bytearray()
+    for i in range(n):
+        gap = quiet_middle and n * 0.3 <= i < n * 0.7
+        for c in range(channels):
+            v = 0 if gap else int(12000 * math.sin(2 * math.pi * freq * (c + 1) * i / sr))
+            frames += struct.pack("<h", v)
+    with wave.open(path, "wb") as w:
+        w.setnchannels(channels); w.setsampwidth(2); w.setframerate(sr); w.writeframes(bytes(frames))
+    return path
+
+
+def _zip_wavs(path):
+    import io, wave, zipfile
+    out = {}
+    with zipfile.ZipFile(path) as z:
+        assert z.testzip() is None
+        for n in z.namelist():
+            with wave.open(io.BytesIO(z.read(n))) as w:
+                out[n] = (w.getnchannels(), w.getnframes() / w.getframerate())
+    return out
+
+
+def _until(pg, js, secs=10):
+    """Poll an expression from outside the page: the site's security policy stops in page string polling."""
+    import time
+    end = time.time() + secs
+    while time.time() < end:
+        if pg.evaluate(js):
+            return True
+        pg.wait_for_timeout(100)
+    return False
+
+
+def test_batch(browser, base):
+    print("batch files")
+    import tempfile
+    d = tempfile.mkdtemp()
+    a = _wav_file(f"{d}/one.wav", 1.0, quiet_middle=True)
+    b = _wav_file(f"{d}/two.wav", 2.0)
+    os.makedirs(f"{d}/x")
+    same = _wav_file(f"{d}/x/one.wav", 0.5)
+    broken = f"{d}/broken.wav"
+    open(broken, "wb").write(b"not audio at all")
+    for page, inp, go, suffix in (("booster", "#bfile", "#bgo", " boosted"), ("silence", "#file", "#go", " no silence"), ("mono", "#file", "#go", " mix")):
+        errs = []
+        ctx, pg = new_page(browser, errs, accept_downloads=True)
+        pg.goto(base + page + ".html?gvtest")
+        fmt = "#bfmt" if page == "booster" else "#ofmt"
+        pg.set_input_files(inp, a)
+        pg.wait_for_selector(go, state="visible")
+        check(f"{page}: one file keeps the single file button", pg.locator(go).is_visible() and not pg.locator("#batchgo").is_visible())
+        pg.reload()
+        pg.set_input_files(inp, [broken, a, b, same])
+        pg.wait_for_selector("#batchgo", state="visible")
+        check(f"{page}: several files show the batch list and hide the single save", pg.locator(".batchlist li").count() == 4 and not pg.locator(go).is_visible())
+        pg.select_option(fmt, "wav")
+        with pg.expect_download() as dl:
+            pg.click("#batchgo")
+        _until(pg, "document.querySelector('#batchgo').disabled === false")
+        got = _zip_wavs(dl.value.path())
+        check(f"{page}: the ZIP holds the three readable files with unique names", sorted(got) == sorted([f"one{suffix}.wav", f"two{suffix}.wav", f"one{suffix} (2).wav"]), str(got))
+        check(f"{page}: the unreadable file is reported", "Skipped" in pg.locator(".batchlist li").nth(0).inner_text() and "1 skipped" in pg.inner_text("#status"), pg.inner_text("#status"))
+        if page == "silence":
+            check("silence: the gap is removed in the batch and a file without one is kept whole", got[f"one{suffix}.wav"][1] < 0.85 and abs(got[f"two{suffix}.wav"][1] - 2.0) < 0.02, str(got))
+        if page == "mono":
+            check("mono: every file in the batch becomes one channel", all(v[0] == 1 for v in got.values()), str(got))
+        pg.click("#bagain" if page == "booster" else "#again")
+        check(f"{page}: choosing another file clears the batch", not pg.locator("#batchgo").is_visible())
+        pg.set_input_files(inp, b)
+        pg.wait_for_selector(go, state="visible")
+        check(f"{page}: back to one file after a batch", not pg.locator("#batchgo").is_visible())
+        check(f"{page}: batch run has no errors", not [e for e in errs if "decode" not in e.lower()], str(errs))
+        ctx.close()
+
+
+def test_bleep(browser, base):
+    print("bleep tool")
+    import tempfile, wave
+    d = tempfile.mkdtemp()
+    f = _wav_file(f"{d}/talk.wav", 4.0, channels=1, freq=330)
+    errs = []
+    ctx, pg = new_page(browser, errs, accept_downloads=True, viewport={"width": 390, "height": 844})
+    pg.goto(base + "bleep.html?gvtest")
+    pg.set_input_files("#file", f)
+    pg.wait_for_selector("#wave", state="visible")
+    check("bleep: save waits for a mark", pg.locator("#go").is_disabled())
+    t = pg.evaluate("__bleep.tidy([[3, 2], [2.5, 3.5], [-1, 0.5], [1, 1.001]], 4)")
+    check("bleep: marks are ordered, joined and kept inside the file", t == [[0, 0.5], [2, 3.5]], str(t))
+    r = pg.evaluate("""() => { const sr = 8000, src = new Float32Array(sr).fill(0.5);
+      const o = __bleep.apply([src], sr, [[0.25, 0.5], [0.52, 0.6]], { mode: 'silence', freq: 1000, level: 0.25 })[0];
+      const full = (a, b) => Math.max(...o.slice(a * sr, b * sr).map(Math.abs));
+      const tone = __bleep.apply([src], sr, [[0.25, 0.5]], { mode: 'tone', freq: 1000, level: 0.25 })[0];
+      let crossings = 0; for (let i = 2001; i < 4000; i++) if ((tone[i - 1] < 0) !== (tone[i] < 0)) crossings++;
+      return { in1: full(0.25, 0.5), in2: full(0.52, 0.6), before: o[1000], after: o[6000], untouched: src[2500], peak: Math.max(...tone.slice(2000, 4000).map(Math.abs)), crossings }; }""")
+    check("bleep: silence removes the whole marked part", r["in1"] == 0 and r["in2"] == 0, str(r))
+    check("bleep: sound outside the marks and the original are untouched", r["before"] == 0.5 and r["after"] == 0.5 and r["untouched"] == 0.5, str(r))
+    check("bleep: the beep has the chosen pitch and loudness", abs(r["peak"] - 0.25) < 0.01 and 490 <= r["crossings"] <= 510, str(r))
+    box = pg.locator("#wave").bounding_box()
+    pg.mouse.move(box["x"] + box["width"] * 0.25, box["y"] + 40); pg.mouse.down(); pg.mouse.move(box["x"] + box["width"] * 0.5, box["y"] + 40, steps=5); pg.mouse.up()
+    check("bleep: dragging selects a part", abs(float(pg.input_value("#ss")) - 1) < 0.06 and abs(float(pg.input_value("#se")) - 2) < 0.06, pg.input_value("#ss") + " " + pg.input_value("#se"))
+    pg.click("#addsel")
+    check("bleep: the selection becomes a mark", pg.locator("#marks li").count() == 1 and not pg.locator("#go").is_disabled())
+    pg.fill("#ss", "3"); pg.fill("#se", "3.5"); pg.click("#addsel")
+    pg.get_by_label("End of mark 2 in seconds").fill("3.8"); pg.get_by_label("End of mark 2 in seconds").press("Tab")
+    check("bleep: a mark can be edited by typing", abs(pg.evaluate("__bleep.marks[1][1]") - 3.8) < 1e-6)
+    pg.click("#undo")
+    check("bleep: undo restores the earlier mark", abs(pg.evaluate("__bleep.marks[1][1]") - 3.5) < 1e-6)
+    pg.get_by_role("button", name="Remove mark 2").click()
+    check("bleep: a mark can be removed", pg.locator("#marks li").count() == 1)
+    pg.click("#clear"); pg.click("#play"); pg.wait_for_timeout(700)
+    pg.locator("#hold").scroll_into_view_if_needed()
+    h = pg.locator("#hold").bounding_box(); pg.mouse.move(h["x"] + 20, h["y"] + 20); pg.mouse.down(); pg.wait_for_timeout(500)
+    live = pg.evaluate("__bleep.gains")
+    pg.mouse.up(); pg.wait_for_timeout(100)
+    m = pg.evaluate("__bleep.marks")
+    check("bleep: holding the button silences the original and sounds the beep", live and live[0] < 0.05 and live[1] > 0.2, str(live))
+    check("bleep: letting go adds one mark of about the held length plus the early start", len(m) == 1 and 0.5 <= m[0][1] - m[0][0] <= 1.1, str(m))
+    pg.evaluate("document.activeElement.blur()"); pg.keyboard.down("b"); pg.wait_for_timeout(300); pg.keyboard.up("b")
+    check("bleep: the B key also marks", len(pg.evaluate("__bleep.marks")) >= 1 and pg.evaluate("__bleep.marks.at(-1)[1]") > m[0][1])
+    pg.evaluate("__bleep.halt()")
+    while pg.locator("#zin").is_enabled():
+        pg.click("#zin")
+    v = pg.evaluate("__bleep.view")
+    check("bleep: zoom narrows the view down to one second at the least", abs((v[1] - v[0]) - 1) < 1e-6 and pg.locator("#scroll").is_visible(), str(v))
+    pg.click("#zall")
+    pg.click("#clear"); pg.fill("#ss", "1"); pg.fill("#se", "2"); pg.click("#addsel"); pg.select_option("#mode", "silence"); pg.select_option("#ofmt", "wav")
+    with pg.expect_download() as dl:
+        pg.click("#go")
+    with wave.open(str(dl.value.path())) as w:
+        sr = w.getframerate(); data = w.readframes(w.getnframes()); secs = w.getnframes() / sr
+    vals = struct.unpack("<%dh" % (len(data) // 2), data)
+    check("bleep: the saved file keeps its length and is silent where marked", dl.value.suggested_filename == "talk bleeped.wav" and abs(secs - 4) < 0.01 and max(map(abs, vals[int(1.01 * sr):int(1.99 * sr)])) == 0 and max(map(abs, vals[:sr // 2])) > 8000, f"{secs}")
+    pg.select_option("#ofmt", "mp3")
+    with pg.expect_download() as dl:
+        pg.click("#go")
+    check("bleep: MP3 saving works", dl.value.suggested_filename.endswith(".mp3") and os.path.getsize(dl.value.path()) > 10000)
+    ow = pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
+    check("bleep: no sideways scroll with a file open on a phone", ow <= 0, f"{ow}px")
+    axe = os.environ.get("AXE_PATH") or os.path.join(ROOT, "node_modules/axe-core/axe.min.js")
+    if os.path.exists(axe):
+        ctx2 = browser.new_context(bypass_csp=True); p2 = ctx2.new_page(); p2.goto(base + "bleep.html?gvtest"); p2.set_input_files("#file", f); p2.wait_for_selector("#wave", state="visible"); p2.evaluate("__bleep.add(1, 2)"); p2.add_script_tag(path=axe)
+        v = p2.evaluate("axe.run(document,{runOnly:['wcag2a','wcag2aa','wcag21a','wcag21aa','best-practice']}).then(r=>r.violations.map(v=>v.id+' '+v.nodes[0].target.join(' ')))")
+        check("bleep: no axe violations with a file open", not v, str(v)); ctx2.close()
+    check("bleep: no errors", not errs, str(errs))
+    ctx.close()
+
+
+def test_open_file(browser, base):
+    print("open a file")
+    import tempfile, shutil
+    d = tempfile.mkdtemp()
+    a = _wav_file(f"{d}/qzxtake.wav", 1.0)
+    b = _wav_file(f"{d}/other.wav", 1.5)
+    errs = []
+    ctx, pg = new_page(browser, errs)
+    pg.goto(base + "open.html?gvtest")
+    tools = pg.evaluate("GVHandoff.TOOLS.map(t => [t.page, t.input])")
+    missing = [(p, i) for p, i in tools if not re.search(r'<input[^>]*id="%s"' % i, open(f"{ROOT}/{p}").read())]
+    check("open: every listed tool has the file box it names", not missing, str(missing))
+    for page, _ in tools:
+        if page in ("video.html", "video-to-audio.html", "tags.html"):
+            continue
+        pg.goto(base + "open.html?gvtest")
+        pg.set_input_files("#file", a)
+        pg.click(f'.openpick[data-page="{page}"]')
+        pg.wait_for_url(re.compile(re.escape(page)))
+        check(f"open: {page} receives the chosen file", _until(pg, "document.body.innerText.includes('qzxtake')"))
+        check(f"open: {page} removes the waiting copy", _until(pg, "!!window.GVHandoff && GVHandoff.get().then(r => !r)"))
+        pg.reload(); pg.wait_for_timeout(500)
+        check(f"open: {page} does not load it again after a reload", "qzxtake" not in pg.inner_text("main"))
+    pg.goto(base + "open.html?gvtest")
+    pg.set_input_files("#file", [a, b])
+    first = pg.locator(".openpick").first.get_attribute("data-page")
+    check("open: with two files the tools that take both come first", first == "convert.html", str(first))
+    pg.click('.openpick[data-page="mono.html"]'); pg.wait_for_selector("#batchgo", state="visible")
+    check("open: two files arrive in a batch", pg.locator(".batchlist li").count() == 2)
+    mp3 = f"{d}/tune.mp3"; open(mp3, "wb").write(b"\xff\xfb\x90\x00" + bytes(2000))
+    clip = f"{d}/clip.mp4"; open(clip, "wb").write(bytes(100))
+    pg.goto(base + "open.html?gvtest")
+    pg.set_input_files("#file", mp3)
+    check("open: the tag editor is offered for an MP3", pg.locator('.openpick[data-page="tags.html"]').count() == 1)
+    pg.click("#forget"); pg.set_input_files("#file", clip)
+    pages = pg.eval_on_selector_all(".openpick", "e => e.map(x => x.dataset.page)")
+    check("open: a video is offered the video tools", pages == ["bleep.html", "video.html", "video-to-audio.html"], str(pages))
+    note = f"{d}/notes.txt"; open(note, "w").write("hello")
+    pg.click("#forget"); pg.set_input_files("#file", note)
+    check("open: other files are refused politely", "not an audio or video file" in pg.inner_text("#status"))
+    check("open: no errors", not errs, str(errs))
+    ctx.close()
+    m = json.load(open(f"{ROOT}/manifest.webmanifest"))
+    check("manifest: file handler and share target point at the open page", m["file_handlers"][0]["action"] == "open.html" and m["share_target"]["action"] == "open.html" and m["share_target"]["method"] == "POST" and m["share_target"]["params"]["files"][0]["name"] == "files")
+    # the share menu: a real POST answered by the service worker, never reaching the server
+    ctx = browser.new_context(); pg = ctx.new_page(); errs = []
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    pg.goto(base + "open.html")
+    pg.evaluate("navigator.serviceWorker.ready.then(() => true)")
+    check("open: the service worker is in charge", _until(pg, "!!navigator.serviceWorker.controller", 20))
+    with pg.expect_navigation(url=re.compile(r"shared=1")):
+        pg.evaluate("""() => { const f = document.createElement('form'); f.method = 'post'; f.action = 'open.html'; f.enctype = 'multipart/form-data';
+          const i = document.createElement('input'); i.type = 'file'; i.name = 'files'; const box = new DataTransfer(); box.items.add(new File([new Uint8Array(3000)], 'shared.mp3', { type: 'audio/mpeg' })); i.files = box.files; f.appendChild(i); document.body.appendChild(f); f.submit(); }""")
+    pg.wait_for_selector("#chosen li")
+    check("open: a shared file arrives through the service worker", "shared.mp3" in pg.inner_text("#chosen"), pg.inner_text("#status"))
+    check("open: sharing has no errors", not errs, str(errs))
+    ctx.close()
+
+
+def test_awake(browser, base):
+    print("screen awake")
+    ctx = browser.new_context(); pg = ctx.new_page(); errs = []
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    pg.add_init_script("""window.__locks = []; Object.defineProperty(navigator, 'wakeLock', { value: { request: () => { const l = new EventTarget(); l.released = false; l.release = () => { l.released = true; l.dispatchEvent(new Event('release')); return Promise.resolve(); }; window.__locks.push(l); return Promise.resolve(l); } } });""")
+    held = "window.__locks.filter(l => !l.released).length"
+    pg.goto(base + "metronome.html?gvtest")
+    check("awake: nothing is held before starting", pg.evaluate(held) == 0)
+    pg.click("#go"); pg.wait_for_timeout(100)
+    check("awake: the metronome holds the screen", pg.evaluate(held) == 1)
+    pg.evaluate("window.__locks[0].release()")  # the browser drops it when the page is hidden
+    pg.evaluate("document.dispatchEvent(new Event('visibilitychange'))"); pg.wait_for_timeout(100)
+    check("awake: it is taken again on returning to the page", pg.evaluate(held) == 1)
+    pg.click("#go"); pg.wait_for_timeout(100)
+    check("awake: stopping the metronome lets the screen sleep", pg.evaluate(held) == 0)
+    r = pg.evaluate("""async () => { const w = () => new Promise(r => setTimeout(r, 30)), n = () => window.__locks.filter(l => !l.released).length; GVAwake.set('a', true); GVAwake.set('b', true); await w(); const both = n(); GVAwake.set('a', false); await w(); const one = n(); GVAwake.set('b', false); GVAwake.set('c', true); GVAwake.set('c', false); await w(); return [both, one, n()]; }""")
+    check("awake: one hold is shared by several jobs and always let go", r == [1, 1, 0], str(r))
+    check("awake: no errors", not errs, str(errs))
+    ctx.close()
+
+
+TESTS = (test_pages, test_a11y, test_editor, test_dj, test_dj_extras, test_dj_four, test_stems, test_grid, test_controls, test_console, test_backup_history, test_tools, test_editor_dsp, test_denoise, test_record, test_studio, test_mixer, test_midi, test_sig_markers, test_studio_rec, test_tempo, test_master, test_keys_samples, test_desktop, test_learn, test_home, test_views, test_lessons, test_video, test_video_pro, test_video_basics, test_video_more, test_spectrogram, test_metronome, test_looper, test_chords, test_visualizer, test_quicktools, test_pitchtools, test_utilities, test_audio, test_tags, test_videohub, test_workspace, test_session, test_tuner_midi, test_practice, test_vocals, test_synth, test_roll_plus, test_automation, test_autodj, test_transitions, test_automix_pro, test_keylock, test_mixmaker_pro, test_setrecord, test_preview, test_energy, test_mixpoints, test_djedit, test_libexport, test_setmap, test_demotracks, test_automix_view, test_demolink, test_toolsearch, test_share_link, test_favorites, test_flows, test_heropads, test_themes, test_reference, test_repair, test_rhythm, test_export_speed, test_djimport, test_mixmaker, test_batch, test_bleep, test_open_file, test_awake, test_offline)
 
 
 def main():

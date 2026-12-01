@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Open a file — GoVibeMix</title>
+<meta name="description" content="Choose an audio or video file, then pick the tool for it. The installed app can also take files from your computer or an Android share menu. Nothing is uploaded.">
+<link rel="canonical" href="https://govibemix.com/open">
+<meta name="theme-color" content="#0b0b14">
+<link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="GoVibeMix">
+<meta property="og:title" content="Open a file — GoVibeMix">
+<meta property="og:description" content="Choose an audio or video file, then pick the tool for it. The installed app can also take files from your computer or an Android share menu. Nothing is uploaded.">
+<meta property="og:url" content="https://govibemix.com/open">
+<meta property="og:image" content="https://govibemix.com/icons/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="css/style.css">
+<script src="js/theme.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<nav class="nav" aria-label="Main">
+  <a class="brand" href="index.html"><img src="icons/favicon.svg" alt="" width="26" height="26">Go<span>Vibe</span>Mix</a>
+  <a class="link" href="studio.html">Studio</a>
+  <a class="link" href="editor.html">Audio Editor</a>
+  <a class="link" href="video.html">Video</a>
+  <a class="link" href="dj.html">DJ</a>
+  <a class="link" href="lessons.html">Learn</a>
+  <a class="link" href="index.html#tools">All tools</a>
+</nav>
+
+<main id="main" tabindex="-1" class="wrap">
+  <h1>Open a file</h1>
+  <p class="lead">Choose a file first, then pick what to do with it. Nothing is uploaded.</p>
+  <div class="panel">
+    <div class="drop" id="drop" role="button" tabindex="0"><strong>Drop a file here</strong> or press to choose<p class="status">Audio or video. You can choose several.</p></div>
+    <input type="file" id="file" accept="audio/*,video/*,.m4a,.mp3,.wav,.aac,.ogg,.opus,.flac,.caf,.aif,.aiff,.3gp,.amr,.mp4,.mov,.webm,.mkv" multiple hidden aria-label="Files to open">
+    <div id="pickbox" class="hidden">
+      <ul id="chosen" class="batchlist" aria-label="Chosen files"></ul>
+      <h2>What would you like to do?</h2>
+      <div id="picks" class="openpicks"></div>
+      <div class="row" style="margin-top:12px"><button class="btn mini" id="forget">Choose another file</button></div>
+    </div>
+    <p class="status" id="status" role="status"></p>
+  </div>
+  <div class="prose">
+    <h2>Open files straight from your device</h2>
+    <ul>
+      <li><b>Computer</b>: install GoVibeMix as an app from Chrome or Edge. Your computer can then offer it under Open with for audio and video files. The browser asks you the first time.</li>
+      <li><b>Android</b>: install the app, then choose GoVibeMix in the share menu of a file.</li>
+      <li><b>iPhone and iPad</b>: this is not offered there, so choose the file on this page.</li>
+    </ul>
+    <p>A file sent this way waits in this browser's storage until a tool opens it. It is then removed.</p>
+  </div>
+</main>
+<footer>GoVibeMix · <nav aria-label="Footer" class="fnav"><a href="about.html">About</a> · <a href="inside.html">What's inside</a> · <a href="faq.html">FAQ</a> · <a href="whatsnew.html">What's new</a> · <a href="blog.html">Blog</a> · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a> · <a href="contact.html">Contact</a></nav></footer>
+<script src="js/handoff.js"></script>
+<script src="js/open.js"></script>
+<script src="js/pwa.js"></script>
+</body>
+</html>

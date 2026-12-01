@@ -12,7 +12,7 @@
     'master.html': 'lufs loudness limiter streaming', 'reference.html': 'compare mix eq', 'repair.html': 'clicks hum clipping noise fix', 'rhythm.html': 'timing taps trainer',
     'convert.html': 'mp3 wav format', 'tomidi.html': 'notes melody hum transcribe', 'dj.html': 'mix automix decks turntable crossfade transitions set', 'bpm.html': 'tempo key camelot detect',
     'lessons.html': 'learn dj beatmatching tutorial', 'learn-music.html': 'learn theory ear training production tutorial', 'djedit.html': 'extend radio edit loop',
-    'silence.html': 'gaps quiet trim', 'mono.html': 'stereo channels mixdown', 'tone.html': 'sine square sweep frequency', 'tempo.html': 'bpm milliseconds ms delay time reverb lfo hz dotted triplet note length converter calculator', 'video-to-audio.html': 'extract mp3 wav sound from video', 'tags.html': 'id3 metadata title artist album genre cover art artwork picture mp3 library'
+    'silence.html': 'gaps quiet trim', 'mono.html': 'stereo channels mixdown', 'bleep.html': 'censor beep swear word cover mute podcast clean version', 'open.html': 'open with share file choose which tool', 'tone.html': 'sine square sweep frequency', 'tempo.html': 'bpm milliseconds ms delay time reverb lfo hz dotted triplet note length converter calculator', 'video-to-audio.html': 'extract mp3 wav sound from video', 'tags.html': 'id3 metadata title artist album genre cover art artwork picture mp3 library'
   };
   /* Plain words people use for what they want, mapped to tools. Local only, no AI. */
   const INTENTS = [
@@ -35,6 +35,8 @@
     [['master', 'mastering', 'loudness', 'lufs', 'spotify', 'streaming', 'release'], ['master.html', 'reference.html']],
     [['record', 'microphone', 'mic', 'voice memo', 'sing', 'singing', 'vocal', 'vocals'], ['record.html', 'vocals.html', 'looper.html']],
     [['mono', 'stereo', 'channels', 'mixdown'], ['mono.html']],
+    [['open a file', 'open file', 'open with', 'share', 'which tool'], ['open.html']],
+    [['bleep', 'beep out', 'censor', 'swear', 'profanity', 'curse word', 'clean version'], ['bleep.html']],
     [['silence', 'pauses', 'gaps', 'dead air', 'quiet parts'], ['silence.html']],
     [['test tone', 'frequency', 'sine wave', 'sine'], ['tone.html']],
     [['synth', 'synthesizer', 'keyboard', 'piano', 'play keys'], ['synth.html', 'keys.html']],

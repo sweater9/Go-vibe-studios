@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bleep and censor audio — GoVibeMix</title>
+<meta name="description" content="Cover words or sounds in a recording with a beep or with silence, then save it as MP3 or WAV. Free, private, and nothing is uploaded.">
+<link rel="canonical" href="https://govibemix.com/bleep">
+<meta name="theme-color" content="#0b0b14">
+<link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="GoVibeMix">
+<meta property="og:title" content="Bleep and censor audio — GoVibeMix">
+<meta property="og:description" content="Cover words or sounds in a recording with a beep or with silence, then save it as MP3 or WAV. Free, private, and nothing is uploaded.">
+<meta property="og:url" content="https://govibemix.com/bleep">
+<meta property="og:image" content="https://govibemix.com/icons/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="css/style.css">
+<script src="js/theme.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<nav class="nav" aria-label="Main">
+  <a class="brand" href="index.html"><img src="icons/favicon.svg" alt="" width="26" height="26">Go<span>Vibe</span>Mix</a>
+  <a class="link" href="studio.html">Studio</a>
+  <a class="link" href="editor.html">Audio Editor</a>
+  <a class="link" href="video.html">Video</a>
+  <a class="link" href="dj.html">DJ</a>
+  <a class="link" href="lessons.html">Learn</a>
+  <a class="link" href="index.html#tools">All tools</a>
+</nav>
+
+<main id="main" tabindex="-1" class="wrap">
+  <h1>Bleep tool</h1>
+  <p class="lead">Cover words or sounds in a recording with a beep or with silence. Mark each spot by dragging on the waveform, or hold a button while you listen. Nothing is uploaded.</p>
+  <div class="panel">
+    <div class="drop" id="drop" data-input="file" role="button" tabindex="0"><strong>Drop a file here</strong> or press to choose one<p class="status">MP3, WAV, OGG, M4A and more. A video file also works, and only its sound is saved.</p></div>
+    <input type="file" id="file" accept="audio/*,.m4a,.mp3,.wav,.aac,.ogg,.opus,.flac,.caf,.aif,.aiff,.3gp,.amr,video/mp4,video/webm,video/quicktime" hidden aria-label="File to open">
+    <div id="main2" class="hidden">
+      <canvas id="wave" class="wave" tabindex="0" role="img" aria-label="Waveform. Drag to select a part. Arrow keys move the play position."></canvas>
+      <div class="row" style="margin-top:8px">
+        <button class="btn mini" id="zin">Zoom in</button><button class="btn mini" id="zout">Zoom out</button><button class="btn mini" id="zall">Whole file</button>
+        <label class="ctl hidden" id="scrollw" style="flex:1;min-width:140px">Move along the file<input type="range" id="scroll" min="0" max="1000" step="1" value="0"></label>
+      </div>
+      <p class="time" id="pos"></p>
+      <div class="row">
+        <button class="btn" id="play">▶ Play</button><button class="btn mini" id="restart">Back to start</button>
+        <button class="btn primary holdbtn" id="hold">Hold to bleep</button>
+        <label class="row time" style="gap:6px;min-height:32px"><input type="checkbox" id="orig"> Hear the original</label>
+      </div>
+      <p class="status">While it plays, hold the button (or the B key) for as long as the word lasts. Each held mark starts a little early to allow for your reaction.</p>
+      <div class="row" style="align-items:flex-end">
+        <label class="ctl" style="min-width:130px;flex:1">Selection start (seconds)<input type="number" id="ss" min="0" step="0.01" inputmode="decimal"></label>
+        <label class="ctl" style="min-width:130px;flex:1">Selection end (seconds)<input type="number" id="se" min="0" step="0.01" inputmode="decimal"></label>
+        <button class="btn" id="playsel">Play selection</button><button class="btn primary" id="addsel">Bleep selection</button>
+      </div>
+    </div>
+    <p class="status" id="status" role="status"></p>
+  </div>
+  <div class="panel hidden" id="marksbox">
+    <h2>Marks</h2>
+    <p class="status" id="summary"></p>
+    <ul id="marks" class="batchlist" aria-label="Marked parts"></ul>
+    <div class="row"><button class="btn mini" id="undo" disabled>Undo</button><button class="btn mini" id="clear" disabled>Remove all marks</button></div>
+    <div class="row" style="margin-top:12px;align-items:flex-end">
+      <label class="ctl" style="min-width:0">Cover with<select id="mode"><option value="tone">Beep</option><option value="silence">Silence</option></select></label>
+      <label class="ctl" style="flex:1;min-width:150px">Beep pitch <output id="vf"></output><input type="range" id="freq" min="200" max="2000" step="50" value="1000"></label>
+      <label class="ctl" style="flex:1;min-width:150px">Beep loudness <output id="vl"></output><input type="range" id="level" min="5" max="80" step="5" value="25"></label>
+      <label class="ctl" style="flex:1;min-width:150px">Held marks start early by <output id="ve"></output><input type="range" id="early" min="0" max="0.5" step="0.05" value="0.15"></label>
+    </div>
+    <div class="row" style="margin-top:12px;align-items:flex-end">
+      <label class="ctl" style="min-width:0">Format<select id="ofmt"><option value="mp3">MP3</option><option value="wav">WAV</option></select></label>
+      <button class="btn primary" id="go" disabled>Save the bleeped file</button><button class="btn mini" id="again">Choose another file</button>
+    </div>
+    <p class="status" id="savestatus" role="status"></p>
+  </div>
+  <div class="prose">
+    <h2>Good to know</h2>
+    <ul>
+      <li>You choose every mark yourself. The tool does not listen for words.</li>
+      <li>Listen to the whole result before you share it, and keep your original file.</li>
+      <li>MP3 and WAV files made here hold only the sound. To change the sound of a video, save it here and then add it in the <a href="video.html">Video editor</a> as music, with the original sound turned off.</li>
+    </ul>
+  </div>
+</main>
+<footer>GoVibeMix · <nav aria-label="Footer" class="fnav"><a href="about.html">About</a> · <a href="inside.html">What's inside</a> · <a href="faq.html">FAQ</a> · <a href="whatsnew.html">What's new</a> · <a href="blog.html">Blog</a> · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a> · <a href="contact.html">Contact</a></nav></footer>
+<script src="js/quick.js"></script>
+<script src="js/bleep.js"></script>
+<script src="js/pwa.js"></script>
+</body>
+</html>

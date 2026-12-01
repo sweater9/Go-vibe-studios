@@ -1,4 +1,4 @@
-/* GoVibeMix — shared helpers for the quick audio tools (cutter, booster): decode a file, draw its waveform, encode WAV or MP3, save. Everything stays on this device. */
+/* GoVibeMix — shared helpers for the quick audio tools: decode a file, draw its waveform, encode WAV or MP3, save, and run one set of settings over several files. Everything stays on this device. */
 window.GVQuick = (() => {
   let ctx = null; const AC = () => (ctx = ctx || new (window.AudioContext || window.webkitAudioContext)());
   const decode = async (file) => {
@@ -33,10 +33,50 @@ window.GVQuick = (() => {
   const encode = (chs, rate, format, kbps, onP) => (format === 'mp3' ? mp3(chs, rate, kbps, onP) : Promise.resolve(wav(chs, rate)));
   const save = (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 6000); };
   const hook = (el, onFile) => { // make a drop zone with a hidden file input work
-    const input = document.getElementById(el.dataset.input), pick = (f) => f && onFile(f);
+    const input = document.getElementById(el.dataset.input), pick = (list) => list && list[0] && onFile(list[0], [...list]);
     el.addEventListener('click', () => input.click()); el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); } });
     el.addEventListener('dragover', (e) => { e.preventDefault(); el.classList.add('over'); }); el.addEventListener('dragleave', () => el.classList.remove('over'));
-    el.addEventListener('drop', (e) => { e.preventDefault(); el.classList.remove('over'); pick(e.dataTransfer.files[0]); }); input.onchange = () => { pick(input.files[0]); input.value = ''; };
+    el.addEventListener('drop', (e) => { e.preventDefault(); el.classList.remove('over'); pick(e.dataTransfer.files); }); input.onchange = () => { pick(input.files); input.value = ''; };
   };
-  return { AC, decode, fmt, clean, peaks, draw, wav, mp3, encode, save, hook };
+  /* several files, one set of settings, one ZIP.
+   * o.settings() is read once when the run starts; o.work(buffer, settings) returns { chs, rate, note }. Files are handled one at a time to keep memory low. */
+  const MAX_BYTES = 300 * 1024 * 1024;
+  function batch(o) {
+    const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
+    const box = el('div', 'batch hidden'), head = el('p', 'status'), list = el('ul', 'batchlist'), row = el('div', 'row'), go = el('button', 'btn primary'), halt = el('button', 'btn mini hidden', 'Stop after this file'), again = el('a', 'btn mini hidden', 'Download the ZIP again');
+    go.type = halt.type = 'button'; go.id = 'batchgo'; halt.id = 'batchstop'; again.id = 'batchzip'; list.setAttribute('aria-label', 'Files in this set'); row.append(go, halt, again); box.append(head, list, row); o.host.appendChild(box);
+    let files = [], busy = false, stop = false, url = null, run = 0;
+    const drop = () => { if (url) URL.revokeObjectURL(url); url = null; again.classList.add('hidden'); };
+    function set(chosen) {
+      run++; stop = true; busy = false; drop(); files = chosen && chosen.length > 1 ? chosen : []; list.replaceChildren(); box.classList.toggle('hidden', !files.length); halt.classList.add('hidden'); go.disabled = false;
+      head.textContent = files.length + ' files chosen. The settings above apply to every one. The details above are for the first file that opens.'; go.textContent = 'Process ' + files.length + ' files and download a ZIP';
+      files.forEach((f) => { const li = el('li'), n = el('span', 'bname', f.name), s = el('span', 'bstate', 'Waiting'); li.append(n, s); list.appendChild(li); });
+    }
+    async function start() {
+      if (busy || !files.length) return null; const me = ++run, p = o.settings(), format = o.format(), suffix = o.suffix(p), entries = [], used = new Set(); busy = true; stop = false; drop(); go.disabled = true; halt.classList.remove('hidden'); if (window.GVAwake) GVAwake.set('batch', true);
+      const states = [...list.querySelectorAll('.bstate')]; states.forEach((s) => { s.textContent = 'Waiting'; s.classList.remove('bad'); });
+      let failed = 0;
+      try {
+        for (let i = 0; i < files.length && !stop && me === run; i++) {
+          const f = files[i], st = states[i]; o.say('Working on file ' + (i + 1) + ' of ' + files.length + '…');
+          try {
+            if (f.size > MAX_BYTES) throw new Error('over 300 MB');
+            st.textContent = 'Reading…'; const b = await decode(f); st.textContent = 'Processing…'; await new Promise((r) => setTimeout(r, 0));
+            const out = await o.work(b, p), blob = await encode(out.chs, out.rate, format, 192, (x) => { st.textContent = 'Encoding MP3 ' + Math.round(x * 100) + '%'; });
+            const stem = clean(f.name) + suffix; let name = stem + '.' + format; for (let k = 2; used.has(name.toLowerCase()); k++) name = stem + ' (' + k + ').' + format; used.add(name.toLowerCase());
+            entries.push({ name, blob }); st.textContent = out.note || 'Done';
+          } catch (e) { failed++; st.textContent = 'Skipped: ' + ((e && e.message) || 'could not read this file'); st.classList.add('bad'); }
+        }
+        if (me !== run) return null; /* a new set of files was chosen meanwhile */
+        if (!entries.length) { o.say('No file could be processed.'); return { entries }; }
+        o.say('Making the ZIP…'); const zip = await window.GVZip.write(entries); if (me !== run) return null;
+        url = URL.createObjectURL(zip); again.href = url; again.download = o.zipName; again.classList.remove('hidden'); again.click();
+        o.say('Saved ' + o.zipName + ' with ' + entries.length + ' of ' + files.length + ' files.' + (failed ? ' ' + failed + ' skipped.' : '') + (entries.length + failed < files.length ? ' Stopped early.' : '')); return { entries, zip };
+      } catch (e) { o.say('Could not finish: ' + ((e && e.message) || 'unknown error')); return null; }
+      finally { if (me === run) { busy = false; go.disabled = false; halt.classList.add('hidden'); } if (window.GVAwake && !busy) GVAwake.set('batch', false); /* a newer run keeps the screen on for itself */ }
+    }
+    go.onclick = start; halt.onclick = () => { stop = true; halt.classList.add('hidden'); o.say('Stopping after this file…'); };
+    return { set, start, get busy() { return busy; }, get count() { return files.length; } };
+  }
+  return { AC, decode, fmt, clean, peaks, draw, wav, mp3, encode, save, hook, batch };
 })();
