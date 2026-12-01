@@ -1,8 +1,7 @@
 /* GoVibeMix service worker: lets the site open offline after the first visit.
  * Saved copy first so pages open at once, refreshed from the network in the background for next time.
- * Only same-origin requests are handled: pages and files being read, plus files shared to the installed app, which are put aside on this device and never sent on. */
+ * Only same-origin GET requests are handled; API calls and downloads are never touched. */
 const CACHE = 'govibe-v144';
-importScripts('js/handoff.js');
 const PRECACHE = [
   'index.html', 'open.html', 'js/open.js', 'js/handoff.js', 'bleep.html', 'js/bleep.js', 'whatsnew.html', 'editor.html', 'video.html', 'dj.html', 'lessons.html', 'privacy.html', 'contact.html', 'js/contactmail.js', 'convert.html', 'record.html', 'metronome.html', 'icons/icon-180.png', 'images/shot-slowed.webp', 'images/shot-audio.webp', 'images/shot-cutter.webp', 'images/shot-booster.webp', 'images/shot-pitch.webp', 'images/shot-visualizer.webp', 'tuner.html', 'practice.html', 'js/practice.js', 'vocals.html', 'js/vocals.js', 'synth.html', 'reference.html', 'repair.html', 'rhythm.html', 'js/rhythm.js', 'images/shot-rhythm.webp', 'js/repair.js', 'images/shot-repair.webp', 'js/reference.js', 'images/shot-reference.webp', 'js/synthstudio.js', 'images/shot-synth.webp', 'images/shot-vocals.webp', 'images/shot-practice.webp', 'tomidi.html', 'js/pitch-detect.js', 'js/tuner.js', 'js/tomidi.js', 'images/shot-tuner.webp', 'images/shot-tomidi.webp', 'looper.html', 'js/looper.js', 'chords.html', 'js/chords.js', 'js/chordspage.js', 'js/metronome.js', 'js/spectrum.js', 'visualizer.html', 'cutter.html', 'booster.html', 'slowed.html', 'pitch.html', 'js/slowed.js', 'js/pitch.js', 'js/stretch.js', 'silence.html', 'mono.html', 'check.html', 'js/check.js', 'tags.html', 'js/tags.js', 'tone.html', 'video-to-audio.html', 'js/utils.js', 'audio.html', 'js/audio.js', 'js/quick.js', 'js/cutter.js', 'js/boost.js', 'js/visualizer.js', 'studio.html', 'bpm.html', 'tempo.html', 'js/tempo.js', 'about.html', 'inside.html', 'faq.html', 'blog.html', 'blog-beatmatching.html', 'blog-camelot.html', 'blog-record-mix.html', 'blog-slowed-reverb.html', 'blog-change-key.html', 'blog-cut-mp3.html', 'blog-tune-guitar.html', 'blog-audio-to-midi.html', 'blog-louder.html', 'blog-clean-audio.html', 'blog-vertical-video.html', 'terms.html',
   'css/style.css',
@@ -25,12 +24,6 @@ const clean = (res) => (res && res.redirected ? res.blob().then((b) => new Respo
 const offlinePage = (url) => caches.match(url.pathname + '.html').then((page) => page || caches.match('index.html')).then(clean);
 self.addEventListener('fetch', (e) => {
   const req = e.request, url = new URL(req.url);
-  /* the share menu of the installed app posts files here: they are stored on this device for the "Open a file" page, and the request never reaches the network */
-  if (req.method === 'POST' && url.origin === self.location.origin && /\/open(\.html)?$/.test(url.pathname)) {
-    e.respondWith(req.formData().then((form) => self.GVHandoff.put(form.getAll('files').filter((x) => x && x.size))).then(() => '1', () => '0')
-      .then((ok) => Response.redirect(new URL('open.html?shared=' + ok, self.registration.scope).href, 303)));
-    return;
-  }
   if (req.method !== 'GET' || url.origin !== self.location.origin || req.headers.has('range')) return;
   /* answer from the cache straight away so pages open instantly, and refresh the copy in the background for next time */
   e.respondWith(caches.match(req, { ignoreSearch: true }).then((hit) => {

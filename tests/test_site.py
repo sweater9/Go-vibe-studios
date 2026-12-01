@@ -4606,20 +4606,10 @@ def test_open_file(browser, base):
     check("open: no errors", not errs, str(errs))
     ctx.close()
     m = json.load(open(f"{ROOT}/manifest.webmanifest"))
-    check("manifest: file handler and share target point at the open page", m["file_handlers"][0]["action"] == "open.html" and m["share_target"]["action"] == "open.html" and m["share_target"]["method"] == "POST" and m["share_target"]["params"]["files"][0]["name"] == "files")
-    # the share menu: a real POST answered by the service worker, never reaching the server
-    ctx = browser.new_context(); pg = ctx.new_page(); errs = []
-    pg.on("pageerror", lambda e: errs.append(str(e)))
-    pg.goto(base + "open.html")
-    pg.evaluate("navigator.serviceWorker.ready.then(() => true)")
-    check("open: the service worker is in charge", _until(pg, "!!navigator.serviceWorker.controller", 20))
-    with pg.expect_navigation(url=re.compile(r"shared=1")):
-        pg.evaluate("""() => { const f = document.createElement('form'); f.method = 'post'; f.action = 'open.html'; f.enctype = 'multipart/form-data';
-          const i = document.createElement('input'); i.type = 'file'; i.name = 'files'; const box = new DataTransfer(); box.items.add(new File([new Uint8Array(3000)], 'shared.mp3', { type: 'audio/mpeg' })); i.files = box.files; f.appendChild(i); document.body.appendChild(f); f.submit(); }""")
-    pg.wait_for_selector("#chosen li")
-    check("open: a shared file arrives through the service worker", "shared.mp3" in pg.inner_text("#chosen"), pg.inner_text("#status"))
-    check("open: sharing has no errors", not errs, str(errs))
-    ctx.close()
+    check("manifest: the file handler points at the open page", m["file_handlers"][0]["action"] == "open.html")
+    check("manifest: no share target, so a shared file can never be posted to the host", "share_target" not in m)
+    sw = open(f"{ROOT}/sw.js").read()
+    check("service worker only answers reads", "req.method !== 'GET'" in sw and "formData" not in sw)
 
 
 def test_awake(browser, base):

@@ -1,4 +1,4 @@
-/* GoVibeMix — "Open a file": take a file from the file box, from a drop, from an installed app opening it, or from a share menu, then pass it to the tool you pick. Nothing is uploaded. */
+/* GoVibeMix — "Open a file": take a file from the file box, from a drop, or from an installed app opening it, then pass it to the tool you pick. Nothing is uploaded. */
 (() => {
   const H = window.GVHandoff, $ = (id) => document.getElementById(id), say = (t) => { $('status').textContent = t; };
   let files = [];
@@ -35,9 +35,6 @@
     if (!p || !p.files || !p.files.length) return;
     try { show(await Promise.all(p.files.map((h) => h.getFile()))); } catch (_) { say('The file could not be read. Choose it here instead.'); }
   });
-  /* sent from a share menu: the service worker has put the files aside */
-  const shared = new URLSearchParams(location.search).get('shared');
-  if (shared === '0') say('The shared file did not arrive. Choose it here instead.');
-  else H.get().then((r) => { if (shared === '1') { if (r && !files.length) show(r.files); else if (!r) say('The shared file is no longer waiting. Choose it here instead.'); } }).catch(() => { if (shared) say('The shared file could not be read. Choose it here instead.'); });
+  H.get().catch(() => { /* storage is blocked: nothing was kept */ }); /* reading also removes a copy that has waited too long */
   if (/[?&]gvtest\b/.test(location.search)) window.__open = { show, get files() { return files; } };
 })();

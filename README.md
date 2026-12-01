@@ -48,7 +48,7 @@ Push to GitHub, then connect the repo to Cloudflare Pages, GitHub Pages or Verce
 
 - **Bleep tool** (`bleep.html`, `js/bleep.js`): marks are made by hand (drag on the waveform, type times, or hold a button or the B key during playback) and replaced with a sine beep or silence; the 8 ms click guard fades sit outside each mark.
 - **Batches** (`GVQuick.batch` in `js/quick.js`): the booster, silence remover and mono tool process several files one at a time with one set of settings and save a ZIP.
-- **Open a file** (`open.html`, `js/open.js`, `js/handoff.js`): the manifest declares `file_handlers` (desktop Chrome and Edge) and `share_target` (installed app on Android, desktop Chrome). The shared POST is answered by `sw.js` and stored in IndexedDB; the tool page (see the end of `js/pwa.js`) puts it in its own file box. If the service worker has been removed while the app stays installed, a share would reach the host as an ordinary POST. iPhone Safari offers neither feature.
+- **Open a file** (`open.html`, `js/open.js`, `js/handoff.js`): the manifest declares `file_handlers` (desktop Chrome and Edge). The chosen file waits in IndexedDB and the tool page (see the end of `js/pwa.js`) puts it in its own file box. There is deliberately no `share_target`: a shared file arrives as a POST, which would reach the host if the service worker were missing. Phones offer no file handlers.
 - **Screen awake** (`GVAwake` in `js/pwa.js`): a Screen Wake Lock held while an export, recording, loop, metronome or tuner is running.
 
 ## Notes

@@ -1,6 +1,6 @@
-/* GoVibeMix — passes a file from the "Open a file" page (or the share menu of an installed app) to a tool.
- * The file waits in this browser's own storage for a moment and is removed once the tool has it. Used by pages and by the service worker. */
-self.GVHandoff = (() => {
+/* GoVibeMix — passes a file from the "Open a file" page to a tool.
+ * The file waits in this browser's own storage for a moment and is removed once the tool has it. */
+window.GVHandoff = (() => {
   const DB = 'govibe-handoff', STORE = 'files', KEY = 'waiting', MAX_AGE = 60 * 60 * 1000;
   /* every tool that can be handed a file: its page, the file box it reads, what it takes and whether it takes several */
   const TOOLS = [
