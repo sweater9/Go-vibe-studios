@@ -23,9 +23,9 @@
 
   /* ---------- audio graph: clips + music -> bus -> (speakers, recorder) ---------- */
   const bus = ctx.createGain(), spk = ctx.createGain(), recDest = ctx.createMediaStreamDestination();
-  const origGain = ctx.createGain(), musicGain = ctx.createGain(), musicDuck = ctx.createGain(), anOrig = ctx.createAnalyser();
+  const origGain = ctx.createGain(), musicGain = ctx.createGain(), musicDuck = ctx.createGain(), musicEnd = ctx.createGain(), anOrig = ctx.createAnalyser();
   anOrig.fftSize = 1024; const anBuf = new Float32Array(1024);
-  origGain.connect(bus); origGain.connect(anOrig); musicDuck.connect(musicGain); musicGain.connect(bus); bus.connect(spk); spk.connect(ctx.destination); bus.connect(recDest);
+  origGain.connect(bus); origGain.connect(anOrig); musicDuck.connect(musicEnd); musicEnd.connect(musicGain); musicGain.connect(bus); bus.connect(spk); spk.connect(ctx.destination); bus.connect(recDest);
   const voiceGain = ctx.createGain(); voiceGain.connect(bus); voiceGain.gain.value = 1;
   musicGain.gain.value = 0.7;
 
@@ -75,8 +75,8 @@
   /* ---------- adding clips ---------- */
   function fixDuration(v) {   // MediaRecorder files often report an infinite duration until the end is reached
     return new Promise((res) => {
-      const done = () => { v.ontimeupdate = null; v.currentTime = 0; res(); };
-      v.ontimeupdate = done; v.currentTime = 1e101; setTimeout(done, 3000);
+      let timer = 0; const done = () => { clearTimeout(timer); v.ontimeupdate = null; v.currentTime = 0; res(); };   // the fallback timer must not rewind the clip later
+      v.ontimeupdate = done; v.currentTime = 1e101; timer = setTimeout(done, 3000);
     });
   }
   async function addFile(file) {
@@ -101,9 +101,18 @@
     active = i; const c = clips[i], u = srcAt(c, off); c.v.currentTime = c.in + u; c.v.playbackRate = clamp(speedAt(c, u), 0.25, 4);
     if (shouldPlay) { ctx.resume(); c.v.play().catch(() => {}); startClean(c, c.in + u, clamp(speedAt(c, u), 0.25, 4)); }
   }
+  /* the song can start part way in, repeat from that point to fill a longer video, and fade out where it ends */
+  const mopt = { start: 0, loop: true, fade: 2 };
+  const musicSpan = () => music.buf.duration - mopt.start;                       // seconds of song after the start point
+  const musicPos = (t) => mopt.start + (mopt.loop ? t % musicSpan() : t);        // where in the song video time t falls
+  const musicEndAt = (T) => (mopt.loop ? T : Math.min(T, musicSpan()));          // video time at which the music stops
+  const fadeLen = (T) => Math.min(mopt.fade, musicEndAt(T));
+  function fadeAt(t) { const T = total(), f = fadeLen(T); return f > 0 ? clamp((musicEndAt(T) - t) / f, 0, 1) : 1; }
   function startMusic(at) {
-    stopMusic(); if (!music || at >= music.buf.duration) return;
-    const s = ctx.createBufferSource(); s.buffer = music.buf; s.connect(musicDuck); s.start(0, at); music.src = s;
+    stopMusic(); if (!music || (!mopt.loop && at >= musicSpan())) return;
+    const s = ctx.createBufferSource(); s.buffer = music.buf; if (mopt.loop) { s.loop = true; s.loopStart = mopt.start; s.loopEnd = music.buf.duration; }
+    musicEnd.gain.cancelScheduledValues(0); musicEnd.gain.setValueAtTime(fadeAt(at), ctx.currentTime);
+    s.connect(musicDuck); s.start(0, musicPos(at)); music.src = s;
   }
   function startVoices(at) {
     stopVoices();
@@ -292,6 +301,7 @@
       }
     }
     draw(); duckStep();
+    if (playing && music) musicEnd.gain.setTargetAtTime(fadeAt(tl), ctx.currentTime, 0.03);
     const T = total();
     $('clock').textContent = fmt(tl) + ' / ' + fmt(T);
     if (!scrubbing && T > 0) $('scrub').value = Math.round(tl / T * 1000);
@@ -571,10 +581,18 @@
   /* ---------- music ---------- */
   $('addmusic').onclick = () => $('musicfile').click();
   async function loadMusic(file) {
-    try { const buf = await ctx.decodeAudioData(await file.arrayBuffer()); stopMusic(); music = { buf, src: null, file }; $('mname').textContent = file.name; if (playing) startMusic(tl); }
+    try { const buf = await ctx.decodeAudioData(await file.arrayBuffer()); stopMusic(); music = { buf, src: null, file }; mopt.start = 0; musicUi(); $('mname').textContent = file.name; if (playing) startMusic(tl); }
     catch (_) { say('Could not read that audio file.'); }
   }
   $('musicfile').onchange = () => $('musicfile').files[0] && loadMusic($('musicfile').files[0]);
+  function musicUi() {
+    const d = music.buf.duration, r = $('mstart'), text = fmt(mopt.start) + ' of ' + fmt(d);
+    r.max = Math.max(0, Math.floor((d - 1) * 2) / 2); r.value = mopt.start; r.setAttribute('aria-valuetext', text); $('mstartv').textContent = text; $('mopts').hidden = false;
+  }
+  $('mstart').oninput = () => { if (music) { mopt.start = clamp(+$('mstart').value || 0, 0, Math.max(0, music.buf.duration - 1)); musicUi(); } };
+  $('mstart').onchange = () => { if (playing) startMusic(tl); };
+  $('mloop').onchange = () => { mopt.loop = $('mloop').checked; if (playing) startMusic(tl); };
+  $('mfade').onchange = () => { mopt.fade = +$('mfade').value; };
   $('mvol').oninput = () => (musicGain.gain.value = $('mvol').value / 100);
   $('ovol').oninput = () => { ovolv = $('ovol').value / 100; };
   $('duck').onchange = () => { duck.on = $('duck').checked; };
@@ -700,7 +718,9 @@
     const oc2 = new OfflineAudioContext(2, N, SR), os = oc2.createBufferSource(); os.buffer = orig; os.connect(oc2.destination); os.start(0);
     for (const v of voices) { try { const vb = await oc2.decodeAudioData(await v.file.arrayBuffer()), vs = oc2.createBufferSource(), vg = oc2.createGain(); vs.buffer = vb; vg.gain.value = voiceGain.gain.value; vs.connect(vg).connect(oc2.destination); vs.start(Math.max(0, v.start)); } catch (_) { /* skip */ } }
     if (!music) return oc2.startRendering();
-    const mb = await oc2.decodeAudioData(await music.file.arrayBuffer()), ms = oc2.createBufferSource(), mg = oc2.createGain(); ms.buffer = mb;
+    const mb = await oc2.decodeAudioData(await music.file.arrayBuffer()), ms = oc2.createBufferSource(), mg = oc2.createGain(), fg = oc2.createGain(); ms.buffer = mb;
+    if (mopt.loop) { ms.loop = true; ms.loopStart = mopt.start; ms.loopEnd = mb.duration; }
+    const fl = fadeLen(T), end = musicEndAt(T); if (fl > 0) { fg.gain.setValueAtTime(1, end - fl); fg.gain.linearRampToValueAtTime(0, end); }
     const base = musicGain.gain.value;
     if (duck.on) {                      // follow the original sound the same way the live ducking does
       const hop = 1024, steps = Math.ceil(N / hop), env = new Float32Array(steps), d = orig.getChannelData(0), tgtLow = Math.pow(10, -duck.db / 20); let gcur = 1;
@@ -710,7 +730,7 @@
       }
       mg.gain.setValueCurveAtTime(env.length > 1 ? env : new Float32Array([base, base]), 0, Math.max(0.01, steps * hop / SR));
     } else mg.gain.value = base;
-    ms.connect(mg).connect(oc2.destination); ms.start(0); return oc2.startRendering();
+    ms.connect(mg).connect(fg).connect(oc2.destination); ms.start(0, mopt.start); return oc2.startRendering();
   }
   const wavOf = (ab) => {
     const n = ab.length, ch = 2, v = new DataView(new ArrayBuffer(44 + n * ch * 2)), w = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
@@ -866,6 +886,8 @@
     if (music) {
       musicGain.gain.value = clamp(cfg.mvol == null ? 0.3 : cfg.mvol, 0, 1); $('mvol').value = Math.round(musicGain.gain.value * 100);
       duck.on = !cfg.mute; $('duck').checked = duck.on; log.push(duck.on ? 'Music added, and it dips under speech.' : 'Music added.');
+      const does = []; if (mopt.loop && musicSpan() < total()) does.push('repeats to fill the video'); if (mopt.fade) does.push('fades out at the end');
+      if (does.length) log.push('The music ' + does.join(' and ') + '.');
     }
     if (cfg.res) { $('xres').value = cfg.res; }
     refresh(); seek(0); log.push('Total length ' + fmt(total()) + '. Press Export when you are happy.');
@@ -894,15 +916,15 @@
   ['gaspect', 'gcut', 'gloud', 'gfade', 'gmute', 'gtrans', 'ggrade', 'gres'].forEach((id) => $(id).addEventListener('change', () => { $('gtpl').value = 'custom'; mark(); }));
   $('hgo').onclick = async () => { $('hgo').disabled = true; say('Working on it...'); try { const l = await apply(gcfg()); fill($('hg-log'), l); say('Done. Check the preview, then export.'); } finally { hubSum(); } };
   setG('social');
-  const showFiles = () => { const pro = $('tab-p').getAttribute('aria-selected') === 'true'; $('hubfiles').hidden = pro; };
+  const showFiles = () => { const pro = $('tab-p').getAttribute('aria-selected') === 'true'; $('hubfiles').hidden = pro; $(pro ? 'mslotp' : 'mslota').appendChild($('mopts')); };
   ['tab-a', 'tab-g', 'tab-p'].forEach((id) => $(id).addEventListener('click', showFiles));
   $('tab-p').addEventListener('keydown', showFiles); $('tab-a').addEventListener('keydown', showFiles); $('tab-g').addEventListener('keydown', showFiles);
   window.GVVideoKit = { apply, auto, templates: TPL, refreshSummary: hubSum };
   if (/[?&]tab=pro\b/.test(location.search)) $('tab-p').click();
 
   if (/[?&]gvtest\b/.test(location.search)) window.__ve = {
-    addFile, loadMusic, exportVideo, seek, hubSum, play, pause, ctx, estimateShift, smoothPath, parseSubs, importSubs, exportSrt, keyPixels, stabilise, lenOf, srcAt, tAt, hasFilter,
-    get clips() { return clips; }, get texts() { return texts; }, get duckGain() { return musicDuck.gain.value; }, get screen() { return !!scr; }, get overlays() { return overlays; }, get drawings() { return drawings; }, get active() { return active; }, get voices() { return voices; }, addOverlay, findSilence, cutSilence, recordVoice, draw,
+    addFile, loadMusic, mixAudio, exportVideo, seek, hubSum, play, pause, ctx, estimateShift, smoothPath, parseSubs, importSubs, exportSrt, keyPixels, stabilise, lenOf, srcAt, tAt, hasFilter,
+    get clips() { return clips; }, get texts() { return texts; }, get duckGain() { return musicDuck.gain.value; }, get endGain() { return musicEnd.gain.value; }, get musicSource() { return music && music.src; }, mopt, get screen() { return !!scr; }, get overlays() { return overlays; }, get drawings() { return drawings; }, get active() { return active; }, get voices() { return voices; }, addOverlay, findSilence, cutSilence, recordVoice, draw,
     get state() { return { clips: clips.map((c) => ({ vol: c.vol, mute: c.mute, xf: c.xf, dur: c.dur, in: c.in, out: c.out, fi: c.fi, fo: c.fo, trans: c.trans, speed: c.speed, speed2: c.speed2 })), texts: texts.length, tl, total: total(), playing }; }
   };
 })();

@@ -2233,6 +2233,72 @@ def test_video(browser, base):
     ctx.close()
 
 
+def test_video_music(browser, base):
+    print("video editor: music start point, repeat and fade out")
+    errs = []
+    ctx, pg = new_page(browser, errs, viewport={"width": 390, "height": 844})
+    pg.goto(base + "video.html?gvtest")
+    check("music options stay hidden until there is a song", not pg.is_visible("#mstart") and not pg.is_visible("#mloop"))
+    pg.evaluate("""async () => { const c = document.createElement('canvas'); c.width = 160; c.height = 90; const g = c.getContext('2d'), s = c.captureStream(15);
+      const rec = new MediaRecorder(s, { mimeType: 'video/webm;codecs=vp8' }), ch = []; rec.ondataavailable = (e) => ch.push(e.data);
+      const done = new Promise((r) => (rec.onstop = r)); rec.start(100); const t0 = performance.now();
+      await new Promise((res) => { (function f() { const t = (performance.now() - t0) / 1000; g.fillStyle = '#2471a3'; g.fillRect(0, 0, 160, 90); g.fillStyle = '#fff'; g.fillRect((t * 60) % 150, 40, 10, 10); t < 9 ? requestAnimationFrame(f) : res(); })(); });
+      rec.stop(); await done; await __ve.addFile(new File([new Blob(ch, { type: 'video/webm' })], 'quiet.webm')); }""")
+    # a 4 second song: silent for the first second, then one second loud, one second quiet, one second loud
+    song = """async () => { const sr = 8000, n = sr * 4, b = new ArrayBuffer(44 + n * 2), v = new DataView(b), w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+      w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+      for (let i = 0; i < n; i++) { const sec = Math.floor(i / sr), amp = [0, 16000, 4000, 16000][sec]; v.setInt16(44 + i * 2, Math.sin(i / 3) * amp, true); } await __ve.loadMusic(new File([b], 'steps.wav')); }"""
+    pg.evaluate(song)
+    check("music options show in the Auto tab once a song is added", pg.is_visible("#mstart") and pg.is_visible("#mloop") and pg.is_visible("#mfade"))
+    check("defaults: from the start, repeating, 2 second fade", pg.evaluate("[__ve.mopt.start, __ve.mopt.loop, __ve.mopt.fade]") == [0, True, 2])
+    # loudness of the exported sound in half second steps, measured on the mix itself
+    levels = """async () => { const T = __ve.state.total, b = await __ve.mixAudio(T), d = b.getChannelData(0), h = b.sampleRate / 2, out = [];
+      for (let k = 0; (k + 1) * h <= d.length; k++) { let m = 0; for (let i = k * h; i < (k + 1) * h; i++) m = Math.max(m, Math.abs(d[i])); out.push(m); } return { T, out }; }"""
+    def at(r, t): return r["out"][int(t * 2)]
+    def opts(start, loop, fade):
+        pg.fill("#mstart", str(start)); pg.set_checked("#mloop", loop); pg.select_option("#mfade", str(fade))
+    pg.evaluate("document.getElementById('mvol').value = 100; document.getElementById('mvol').oninput()")
+    opts(0, False, 0); r = pg.evaluate(levels)
+    check("test clip is long enough for the song to run out", r["T"] > 8, str(r["T"]))
+    check("no repeat, no fade: the song plays once", at(r, 0.2) < 0.01 and at(r, 1.2) > 0.4 and 0.08 < at(r, 2.2) < 0.2 and at(r, 3.2) > 0.4 and at(r, 5.2) < 0.01, str(r["out"]))
+    opts(1, False, 0); r = pg.evaluate(levels)
+    check("start point skips the quiet opening", at(r, 0.2) > 0.4 and 0.08 < at(r, 1.2) < 0.2 and at(r, 3.7) < 0.01, str(r["out"]))
+    check("start point label and value follow the slider", pg.inner_text("#mstartv").startswith("0:01.0 of 0:04") and "of" in pg.get_attribute("#mstart", "aria-valuetext"), pg.inner_text("#mstartv"))
+    opts(1, True, 0); r = pg.evaluate(levels)
+    check("repeat goes back to the start point, not the top of the song", at(r, 3.2) > 0.4 and 0.08 < at(r, 4.2) < 0.2 and at(r, 6.2) > 0.4 and 0.08 < at(r, 7.2) < 0.2 and min(r["out"][:16]) > 0.05, str(r["out"]))
+    opts(1, True, 4); r = pg.evaluate(levels); T = r["T"]; last = r["out"][-1]
+    full = pg.evaluate(levels.replace("const T = __ve.state.total", "const T = __ve.state.total; __ve.mopt.fade = 0"))
+    check("fade out: the end is much quieter than without it", last < full["out"][-1] * 0.35 and abs(at(r, 0.2) - at(full, 0.2)) < 0.02, f"{last} vs {full['out'][-1]}")
+    opts(1, False, 2); r = pg.evaluate(levels)
+    check("a song that ends early fades out before it ends", at(r, 0.2) > 0.4 and at(r, 2.7) < at(full, 2.7) * 0.4 and at(r, 3.7) < 0.01, str(r["out"]))
+    # live preview: the song repeats past its own length and the fade follows the video
+    opts(1, True, 2); pg.evaluate("__ve.seek(6); __ve.play()")
+    pg.wait_for_timeout(500)
+    src = pg.evaluate("__ve.musicSource && [__ve.musicSource.loop, __ve.musicSource.loopStart, __ve.musicSource.loopEnd]")
+    check("preview keeps playing past the end of the song, looping from the start point", src and src[0] and src[1] == 1 and abs(src[2] - 4) < 0.05, str(src))
+    check("preview is at full level before the fade", pg.evaluate("__ve.endGain") > 0.9)
+    pg.evaluate(f"__ve.seek({T} - 0.8)"); pg.wait_for_timeout(350); g = pg.evaluate("__ve.endGain")
+    check("preview fades near the end", g < 0.5, str(g))
+    pg.evaluate("__ve.pause(); __ve.seek(1); __ve.play()"); pg.wait_for_timeout(300)
+    check("playing again from earlier restores the level", pg.evaluate("__ve.endGain") > 0.9)
+    pg.evaluate("__ve.pause()"); opts(1, False, 0); pg.evaluate("__ve.seek(5); __ve.play()"); pg.wait_for_timeout(250)
+    check("no repeat: nothing plays after the song has ended", not pg.evaluate("!!__ve.musicSource"))
+    pg.evaluate("__ve.pause()")
+    over = "document.documentElement.scrollWidth - document.documentElement.clientWidth"
+    check("phone width: no sideways scrolling with the music options", pg.evaluate(over) <= 0)
+    pg.click("#tab-p")
+    check("in Pro the options move to the Music panel", pg.evaluate("document.getElementById('mopts').parentNode.id") == "mslotp" and pg.is_visible("#mstart") and pg.evaluate(over) <= 0)
+    pg.click("#tab-g")
+    check("and back beside the footage in Guided", pg.evaluate("document.getElementById('mopts').parentNode.id") == "mslota" and pg.is_visible("#mstart"))
+    pg.evaluate("document.querySelector('#pane-g details').open = true; __ve.hubSum()"); opts(0, True, 2); pg.click("#hgo"); pg.wait_for_function("() => document.querySelectorAll('#hg-log li').length > 2", timeout=20000)
+    log = pg.inner_text("#hg-log")
+    check("Guided says what the music will do", "repeats to fill the video" in log and "fades out at the end" in log, log)
+    pg.evaluate(song)
+    check("a new song starts from its beginning again", pg.evaluate("__ve.mopt.start") == 0 and pg.input_value("#mstart") == "0")
+    check("video music: no errors", not errs, str(errs))
+    ctx.close()
+
+
 def test_video_pro(browser, base):
     print("video editor: speed, grade, zoom, green screen, stabilise, text, subtitles, ducking, screen, export options")
     import tempfile, zlib, struct
@@ -4633,7 +4699,7 @@ def test_awake(browser, base):
     ctx.close()
 
 
-TESTS = (test_pages, test_a11y, test_editor, test_dj, test_dj_extras, test_dj_four, test_stems, test_grid, test_controls, test_console, test_backup_history, test_tools, test_editor_dsp, test_denoise, test_record, test_studio, test_mixer, test_midi, test_sig_markers, test_studio_rec, test_tempo, test_master, test_keys_samples, test_desktop, test_learn, test_home, test_views, test_lessons, test_video, test_video_pro, test_video_basics, test_video_more, test_spectrogram, test_metronome, test_looper, test_chords, test_visualizer, test_quicktools, test_pitchtools, test_utilities, test_audio, test_tags, test_videohub, test_workspace, test_session, test_tuner_midi, test_practice, test_vocals, test_synth, test_roll_plus, test_automation, test_autodj, test_transitions, test_automix_pro, test_keylock, test_mixmaker_pro, test_setrecord, test_preview, test_energy, test_mixpoints, test_djedit, test_libexport, test_setmap, test_demotracks, test_automix_view, test_demolink, test_toolsearch, test_share_link, test_favorites, test_flows, test_heropads, test_themes, test_reference, test_repair, test_rhythm, test_export_speed, test_djimport, test_mixmaker, test_batch, test_bleep, test_open_file, test_awake, test_offline)
+TESTS = (test_pages, test_a11y, test_editor, test_dj, test_dj_extras, test_dj_four, test_stems, test_grid, test_controls, test_console, test_backup_history, test_tools, test_editor_dsp, test_denoise, test_record, test_studio, test_mixer, test_midi, test_sig_markers, test_studio_rec, test_tempo, test_master, test_keys_samples, test_desktop, test_learn, test_home, test_views, test_lessons, test_video, test_video_music, test_video_pro, test_video_basics, test_video_more, test_spectrogram, test_metronome, test_looper, test_chords, test_visualizer, test_quicktools, test_pitchtools, test_utilities, test_audio, test_tags, test_videohub, test_workspace, test_session, test_tuner_midi, test_practice, test_vocals, test_synth, test_roll_plus, test_automation, test_autodj, test_transitions, test_automix_pro, test_keylock, test_mixmaker_pro, test_setrecord, test_preview, test_energy, test_mixpoints, test_djedit, test_libexport, test_setmap, test_demotracks, test_automix_view, test_demolink, test_toolsearch, test_share_link, test_favorites, test_flows, test_heropads, test_themes, test_reference, test_repair, test_rhythm, test_export_speed, test_djimport, test_mixmaker, test_batch, test_bleep, test_open_file, test_awake, test_offline)
 
 
 def main():
