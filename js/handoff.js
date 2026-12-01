@@ -10,6 +10,7 @@ window.GVHandoff = (() => {
     { page: 'booster.html', input: 'bfile', name: 'Volume booster', does: 'Louder, more bass.', kinds: ['audio'], many: true },
     { page: 'silence.html', input: 'file', name: 'Silence remover', does: 'Cut the quiet gaps.', kinds: ['audio'], many: true },
     { page: 'mono.html', input: 'file', name: 'Stereo to mono', does: 'Mix or pick a side.', kinds: ['audio'], many: true },
+    { page: 'audio-split.html', input: 'file', name: 'Audio splitter', does: 'Cut into parts of up to 60 seconds.', kinds: ['audio'] },
     { page: 'bleep.html', input: 'file', name: 'Bleep tool', does: 'Cover words with a beep.', kinds: ['audio', 'video'] },
     { page: 'audio.html', input: 'rfile', name: 'Audio cleanup', does: 'Reduce noise and level it.', kinds: ['audio'] },
     { page: 'pitch.html', input: 'pfile', name: 'Pitch and speed', does: 'Change key or tempo.', kinds: ['audio'] },
@@ -19,6 +20,7 @@ window.GVHandoff = (() => {
     { page: 'master.html', input: 'file', name: 'Mastering', does: 'Set streaming loudness.', kinds: ['audio'] },
     { page: 'tags.html', input: 'file', name: 'MP3 tag editor', does: 'Title, artist and cover.', kinds: ['audio'], only: /\.mp3$/i },
     { page: 'video.html', input: 'hfile', name: 'Video editor', does: 'Edit and export a video.', kinds: ['video'], many: true },
+    { page: 'video-split.html', input: 'file', name: 'Video splitter and resizer', does: 'Cut into parts and change the shape.', kinds: ['video'] },
     { page: 'video-to-audio.html', input: 'file', name: 'Video to audio', does: 'Save the sound.', kinds: ['video'] }
   ];
   const kind = (f) => (/^video\//.test(f.type) || /\.(mp4|m4v|mov|webm|mkv)$/i.test(f.name) ? 'video' : /^audio\//.test(f.type) || /\.(mp3|wav|m4a|aac|ogg|oga|opus|flac|caf|aif|aiff|3gp|amr)$/i.test(f.name) ? 'audio' : '');

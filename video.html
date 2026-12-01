@@ -76,6 +76,7 @@
               <option value="16:9">16:9 (landscape)</option>
               <option value="9:16">9:16 (vertical)</option>
               <option value="1:1">1:1 (square)</option>
+              <option value="4:5">4:5 (Instagram tall)</option>
             </select>
           </label>
         </div>
@@ -103,6 +104,7 @@
     <section>
       <div id="hubfiles" class="panel" style="margin-top:0">
         <h2>Your footage</h2>
+        <p class="status joinnote">To cut a video into parts of up to 60 seconds or change its shape, use the <a href="video-split.html">Video splitter and resizer</a>.</p>
         <div class="row">
           <button class="btn primary" id="hadd">+ Add videos</button>
           <button class="btn" id="hmus">+ Add music (optional)</button>
@@ -137,7 +139,7 @@
         <select id="gtpl" hidden aria-hidden="true"><option value="social"></option><option value="square"></option><option value="youtube"></option><option value="music"></option><option value="talk"></option><option value="custom"></option></select>
         <details class="fine" style="margin-top:12px"><summary>Step 2. Fine tune (optional)</summary>
         <div class="mini" style="margin-top:10px">
-          <label class="ctl">Shape<select id="gaspect" class="sel"><option value="auto">Match my first video</option><option value="9:16">Vertical 9:16</option><option value="1:1">Square 1:1</option><option value="16:9">Landscape 16:9</option></select></label>
+          <label class="ctl">Shape<select id="gaspect" class="sel"><option value="auto">Match my first video</option><option value="9:16">Vertical 9:16</option><option value="1:1">Square 1:1</option><option value="4:5">Instagram tall 4:5</option><option value="16:9">Landscape 16:9</option></select></label>
           <label class="ctl">Joins<select id="gtrans" class="sel"><option value="cut">Straight cut</option><option value="fade">Crossfade</option><option value="dip">Dip to black</option><option value="wipe">Wipe</option><option value="slide">Slide</option></select></label>
           <label class="ctl">Look<select id="ggrade" class="sel"><option value="normal">Natural</option><option value="warm">Warm</option><option value="cool">Cool</option><option value="vivid">Vivid</option><option value="vintage">Vintage</option><option value="bw">Black and white</option><option value="faded">Faded</option></select></label>
           <label class="ctl">Size<select id="gres" class="sel"><option value="720">720p</option><option value="1080">1080p</option></select></label>

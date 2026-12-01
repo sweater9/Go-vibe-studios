@@ -44,6 +44,11 @@ Push to GitHub, then connect the repo to Cloudflare Pages, GitHub Pages or Verce
 - Later: stem separation (needs a verified model and file-upload route), key detection for tracks.
 - Sharing and accounts (not started; not needed for the free tools).
 
+## Video and audio splitters
+
+- **Video splitter and resizer** (`video-split.html`, `js/video-split.js`): parts of up to 60 seconds (`js/parts.js`, shared), shapes 16:9, 9:16, 1:1, 4:5 and original, fill, bars or blurred background, crop position per shape. Fast export (WebCodecs) when the file is under 250 MB and 15 minutes so the sound can be read in memory; otherwise each part is recorded while it plays.
+- **Audio splitter** (`audio-split.html`, `js/audio-split.js`): the same parts, saved as MP3 or WAV, one at a time or as a ZIP. WAV parts join back sample for sample.
+
 ## Open a file, batches, bleep tool and screen awake
 
 - **Bleep tool** (`bleep.html`, `js/bleep.js`): marks are made by hand (drag on the waveform, type times, or hold a button or the B key during playback) and replaced with a sine beep or silence; the 8 ms click guard fades sit outside each mark.

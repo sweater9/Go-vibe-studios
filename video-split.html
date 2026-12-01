@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Video splitter and resizer — GoVibeMix</title>
+<meta name="description" content="Split a video into parts of up to 60 seconds and resize them for YouTube, Shorts, TikTok, Reels and Instagram. Free, private, and nothing is uploaded.">
+<link rel="canonical" href="https://govibemix.com/video-split">
+<meta name="theme-color" content="#0b0b14">
+<link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="GoVibeMix">
+<meta property="og:title" content="Video splitter and resizer — GoVibeMix">
+<meta property="og:description" content="Split a video into parts of up to 60 seconds and resize them for YouTube, Shorts, TikTok, Reels and Instagram. Free, private, and nothing is uploaded.">
+<meta property="og:url" content="https://govibemix.com/video-split">
+<meta property="og:image" content="https://govibemix.com/icons/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="css/style.css">
+<script src="js/theme.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<nav class="nav" aria-label="Main">
+  <a class="brand" href="index.html"><img src="icons/favicon.svg" alt="" width="26" height="26">Go<span>Vibe</span>Mix</a>
+  <a class="link" href="studio.html">Studio</a>
+  <a class="link" href="editor.html">Audio Editor</a>
+  <a class="link" href="video.html">Video</a>
+  <a class="link" href="dj.html">DJ</a>
+  <a class="link" href="lessons.html">Learn</a>
+  <a class="link" href="index.html#tools">All tools</a>
+</nav>
+
+<main id="main" tabindex="-1" class="wrap">
+  <h1>Video splitter and resizer</h1>
+  <p class="lead">Cut a video into parts of up to 60 seconds and fit each one to the shape you need. It works on your device, so your video is never uploaded.</p>
+  <div class="panel">
+    <div class="drop" id="drop" data-input="file" role="button" tabindex="0"><strong>Drop a video here</strong> or press to choose one<p class="status">MP4, MOV, WebM and others your browser can play.</p></div>
+    <input type="file" id="file" accept="video/*,.mp4,.m4v,.mov,.webm,.mkv" hidden aria-label="Video file to split">
+    <p class="status" id="info"></p>
+    <button class="btn mini hidden" id="again">Choose another video</button>
+  </div>
+  <div id="work" class="hidden">
+    <div class="vsplit">
+      <div class="panel">
+        <h2>Size and fit</h2>
+        <fieldset class="shapes"><legend>Make these shapes</legend>
+          <label><input type="checkbox" name="shape" value="16:9"> <b>16:9</b> YouTube</label>
+          <label><input type="checkbox" name="shape" value="9:16" checked> <b>9:16</b> Shorts, TikTok, Reels, Stories</label>
+          <label><input type="checkbox" name="shape" value="1:1"> <b>1:1</b> Square post</label>
+          <label><input type="checkbox" name="shape" value="4:5"> <b>4:5</b> Instagram tall post</label>
+          <label><input type="checkbox" name="shape" value="original"> <b>Original</b> Split only, same shape</label>
+        </fieldset>
+        <div class="row" style="align-items:flex-end;margin-top:10px">
+          <label class="ctl" style="min-width:0">Fit<select id="fit"><option value="fill">Fill the frame (crops the edges)</option><option value="bars">Whole picture with bars</option><option value="blur">Whole picture, blurred background</option></select></label>
+          <label class="ctl" style="min-width:0">Size<select id="res"><option value="1080">1080p</option><option value="720">720p (smaller file)</option></select></label>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>Preview</h2>
+        <label class="ctl" style="min-width:0">Shape shown<select id="pshape"></select></label>
+        <div class="vstage"><canvas id="cv" width="1080" height="1920" role="img" aria-label="Preview of the resized video"></canvas></div>
+        <label class="ctl" style="min-width:0">Preview position<input type="range" id="pos" min="0" max="1" step="0.05" value="0"></label>
+        <div id="crop">
+          <label class="ctl" style="min-width:0">Move the crop left or right<input type="range" id="cx" min="0" max="100" value="50"></label>
+          <label class="ctl" style="min-width:0">Move the crop up or down<input type="range" id="cy" min="0" max="100" value="50"></label>
+          <p class="status">You can also drag the picture. Each shape keeps its own position.</p>
+        </div>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>Parts</h2>
+      <div id="parts"></div>
+    </div>
+    <div class="panel">
+      <h2>Make the videos</h2>
+      <div class="row" style="align-items:flex-end">
+        <label class="ctl" style="min-width:0">Quality<select id="q"><option value="low">Small file</option><option value="std" selected>Standard</option><option value="high">High</option></select></label>
+        <label class="ctl" style="min-width:0">Frame rate<select id="fps"><option value="24">24</option><option value="30" selected>30</option><option value="60">60</option></select></label>
+        <label class="ctl" style="min-width:0">Format<select id="vfmt"><option value="auto">Automatic</option><option value="mp4">MP4 (if supported)</option><option value="webm">WebM</option></select></label>
+        <label class="ctl" style="min-width:0">Method<select id="mode"><option value="fast">Fast (when possible)</option><option value="real">Real time</option></select></label>
+      </div>
+      <div class="row" style="margin-top:12px"><button class="btn primary" id="go">Make the videos</button><button class="btn hidden" id="cancel">Cancel</button></div>
+      <progress id="busy" class="hidden" max="1" value="0" aria-label="Progress" style="width:100%;margin-top:8px"></progress>
+      <p class="status" id="status" role="status"></p>
+      <ul class="batchlist" id="results" aria-label="Finished videos"></ul>
+      <div class="row"><button class="btn hidden" id="zip">Save all as a ZIP</button></div>
+      <p class="status">Keep this page open and visible while it works. Without the fast method each video takes about as long as it plays. On a phone, make a few parts at a time.</p>
+    </div>
+    <div class="panel">
+      <h2>Joining the parts again</h2>
+      <p class="status joinnote">Open the <a href="video.html?tab=pro">Video editor</a> on its Pro tab, add the parts of one shape in order, choose the same shape, and export. Pro joins with straight cuts unless you change them.</p>
+    </div>
+  </div>
+  <p class="status" id="load" role="status"></p>
+  <div id="vids" aria-hidden="true" style="position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none;overflow:hidden"></div>
+</main>
+<footer>GoVibeMix · <nav aria-label="Footer" class="fnav"><a href="about.html">About</a> · <a href="inside.html">What's inside</a> · <a href="faq.html">FAQ</a> · <a href="whatsnew.html">What's new</a> · <a href="blog.html">Blog</a> · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a> · <a href="contact.html">Contact</a></nav></footer>
+<script src="js/zip.js"></script>
+<script src="js/quick.js"></script>
+<script src="js/parts.js"></script>
+<script src="js/video-split.js"></script>
+<script src="js/pwa.js"></script>
+</body>
+</html>

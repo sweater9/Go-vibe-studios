@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Audio splitter — GoVibeMix</title>
+<meta name="description" content="Split a long recording into parts of up to 60 seconds and save them as MP3 or WAV. Free, private, and nothing is uploaded.">
+<link rel="canonical" href="https://govibemix.com/audio-split">
+<meta name="theme-color" content="#0b0b14">
+<link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="GoVibeMix">
+<meta property="og:title" content="Audio splitter — GoVibeMix">
+<meta property="og:description" content="Split a long recording into parts of up to 60 seconds and save them as MP3 or WAV. Free, private, and nothing is uploaded.">
+<meta property="og:url" content="https://govibemix.com/audio-split">
+<meta property="og:image" content="https://govibemix.com/icons/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="css/style.css">
+<script src="js/theme.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<nav class="nav" aria-label="Main">
+  <a class="brand" href="index.html"><img src="icons/favicon.svg" alt="" width="26" height="26">Go<span>Vibe</span>Mix</a>
+  <a class="link" href="studio.html">Studio</a>
+  <a class="link" href="editor.html">Audio Editor</a>
+  <a class="link" href="video.html">Video</a>
+  <a class="link" href="dj.html">DJ</a>
+  <a class="link" href="lessons.html">Learn</a>
+  <a class="link" href="index.html#tools">All tools</a>
+</nav>
+
+<main id="main" tabindex="-1" class="wrap">
+  <h1>Audio splitter</h1>
+  <p class="lead">Cut a long recording into parts of up to 60 seconds, change any part's length, and save them as numbered files. It works on your device, so your audio is never uploaded.</p>
+  <div class="panel">
+    <div class="drop" id="drop" data-input="file" role="button" tabindex="0"><strong>Drop an audio file here</strong> or press to choose one<p class="status">MP3, WAV, OGG, M4A and more, up to 300 MB.</p></div>
+    <input type="file" id="file" accept="audio/*,.m4a,.mp3,.wav,.aac,.ogg,.opus,.flac,.caf,.aif,.aiff,.3gp,.amr,video/mp4" hidden aria-label="Audio file to split">
+    <div id="split" class="hidden">
+      <canvas id="wave" width="1200" height="160" style="width:100%;height:120px;border-radius:10px;cursor:pointer" role="img" aria-label="Waveform with the cut lines. Click a part to hear it."></canvas>
+      <div id="parts"></div>
+      <div class="row" style="align-items:flex-end;margin-top:12px">
+        <label class="ctl" style="min-width:0">Format<select id="fmt"><option value="mp3">MP3</option><option value="wav">WAV</option></select></label>
+        <label class="ctl" style="min-width:0" id="kbpsbox">MP3 quality<select id="kbps"><option value="192">192 kbps</option><option value="128">128 kbps</option><option value="256">256 kbps</option><option value="320">320 kbps</option></select></label>
+        <button class="btn primary" id="saveall">Save parts as a ZIP</button>
+        <button class="btn hidden" id="cancel">Cancel</button>
+        <button class="btn mini" id="again">Choose another file</button>
+      </div>
+      <progress id="busy" class="hidden" aria-label="Working" style="width:100%;margin-top:8px"></progress>
+    </div>
+    <p class="status" id="status" role="status"></p>
+  </div>
+  <div class="panel">
+    <h2>Joining the parts again</h2>
+    <p class="status joinnote">Open the <a href="cutter.html">Audio cutter and joiner</a>, add the parts in order under Join files, and set the crossfade to None. Choose WAV here if you plan to join them, because MP3 adds a very short gap at each join.</p>
+  </div>
+</main>
+<footer>GoVibeMix · <nav aria-label="Footer" class="fnav"><a href="about.html">About</a> · <a href="inside.html">What's inside</a> · <a href="faq.html">FAQ</a> · <a href="whatsnew.html">What's new</a> · <a href="blog.html">Blog</a> · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a> · <a href="contact.html">Contact</a></nav></footer>
+<script src="js/quick.js"></script>
+<script src="js/zip.js"></script>
+<script src="js/parts.js"></script>
+<script src="js/audio-split.js"></script>
+<script src="js/pwa.js"></script>
+</body>
+</html>

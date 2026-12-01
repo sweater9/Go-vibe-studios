@@ -8,12 +8,12 @@ The site is served locally with the exact headers from _headers, so a Content-Se
 violation shows up as a console error and fails the run.
 Exit code is 0 only if every check passes.
 """
-import glob, http.server, json, os, re, struct, sys, threading
+import glob, http.server, json, os, re, struct, sys, tempfile, threading
 from html.parser import HTMLParser
 from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PAGES = ["index", "tuner", "tomidi", "practice", "vocals", "synth", "reference", "repair", "rhythm", "editor", "video", "dj", "lessons", "learn-music", "convert", "bpm", "record", "studio", "master", "keys", "samples", "metronome", "looper", "chords", "visualizer", "cutter", "booster", "slowed", "pitch", "silence", "djedit", "whatsnew", "mono", "bleep", "open", "check", "tags", "tone", "tempo", "video-to-audio", "audio", "about", "inside", "faq", "blog", "blog-beatmatching", "blog-camelot", "blog-record-mix", "blog-slowed-reverb", "blog-change-key", "blog-cut-mp3", "blog-tune-guitar", "blog-audio-to-midi", "blog-louder", "blog-clean-audio", "blog-vertical-video", "privacy", "terms", "contact"]
+PAGES = ["index", "tuner", "tomidi", "practice", "vocals", "synth", "reference", "repair", "rhythm", "editor", "video", "dj", "lessons", "learn-music", "convert", "bpm", "record", "studio", "master", "keys", "samples", "metronome", "looper", "chords", "visualizer", "cutter", "booster", "slowed", "pitch", "silence", "djedit", "whatsnew", "mono", "bleep", "open", "video-split", "audio-split", "check", "tags", "tone", "tempo", "video-to-audio", "audio", "about", "inside", "faq", "blog", "blog-beatmatching", "blog-camelot", "blog-record-mix", "blog-slowed-reverb", "blog-change-key", "blog-cut-mp3", "blog-tune-guitar", "blog-audio-to-midi", "blog-louder", "blog-clean-audio", "blog-vertical-video", "privacy", "terms", "contact"]
 FAILS, PASSES = [], 0
 
 
@@ -2299,6 +2299,180 @@ def test_video_music(browser, base):
     ctx.close()
 
 
+def _axe(browser, base, page, load, label):
+    """accessibility of a tool with a file open (the first screen is covered by the site wide audit)"""
+    axe = os.environ.get("AXE_PATH") or os.path.join(ROOT, "node_modules/axe-core/axe.min.js")
+    if not os.path.exists(axe):
+        return
+    ctx = browser.new_context(bypass_csp=True, viewport={"width": 390, "height": 844}); pg = ctx.new_page(); pg.goto(base + page); load(pg); pg.add_script_tag(path=axe)
+    bad = pg.evaluate("axe.run(document,{runOnly:['wcag2a','wcag2aa','wcag21a','wcag21aa','best-practice']}).then(r=>r.violations.map(v=>v.id+' x'+v.nodes.length+' '+v.nodes[0].target.join(' ')))")
+    check(label, not bad, str(bad)); ctx.close()
+
+
+def test_audio_split(browser, base):
+    print("audio splitter: parts of up to 60 seconds")
+    errs = []
+    ctx, pg = new_page(browser, errs, viewport={"width": 390, "height": 844}, accept_downloads=True)
+    pg.goto(base + "audio-split.html?gvtest")
+    pg.evaluate("""async () => { const sr = 48000, n = sr * 150 + 1234, b = new ArrayBuffer(44 + n * 2), v = new DataView(b), w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+      w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+      for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.round(Math.sin(i / 7) * 9000 + (i % 977)), true); await __as.open(new File([b], 'talk show.wav')); }""")
+    parts = lambda: pg.evaluate("__as.parts.all.map((p) => [p.start, p.end, p.on])")
+    ok = lambda ps: all(0 < b - a <= 60.000001 for a, b, _ in ps) and all(abs(ps[i][1] - ps[i + 1][0]) < 1e-6 for i in range(len(ps) - 1))
+    p = parts()
+    check("a long file starts as parts of 60 seconds with the rest last", len(p) == 3 and ok(p) and p[0][:2] == [0, 60] and p[1][:2] == [60, 120] and abs(p[2][1] - 150.026) < 0.01, str(p))
+    pg.fill("#plen", "90"); pg.dispatch_event("#plen", "change")
+    check("a part length over 60 is brought down to 60", pg.input_value("#plen") == "60" and ok(parts()))
+    pg.fill("#plen", "45"); pg.dispatch_event("#plen", "change"); p = parts()
+    check("a shorter part length makes more parts", len(p) == 4 and ok(p) and p[3][0] == 135, str(p))
+    rows = pg.locator("#plist li")
+    pg.locator("#plist li").nth(1).locator("input[type=checkbox]").uncheck()
+    rows.nth(0).locator("input[type=number]").fill("20"); rows.nth(0).locator("input[type=number]").dispatch_event("change"); p = parts()
+    check("changing one part moves the parts after it, with no gaps", ok(p) and p[0][:2] == [0, 20] and p[1][:2] == [20, 65] and p[-1][1] > 150, str(p))
+    check("ticks are kept when parts move", p[1][2] is False and p[2][2] is True, str(p))
+    rows.nth(1).locator("input[type=number]").fill("500"); rows.nth(1).locator("input[type=number]").dispatch_event("change"); p = parts()
+    check("one part cannot be made longer than 60 seconds", ok(p) and p[1][:2] == [20, 80] and rows.nth(1).locator("input[type=number]").input_value() == "60", str(p))
+    check("the save button counts the ticked parts", pg.inner_text("#saveall") == f"Save {sum(1 for x in p if x[2])} parts as a ZIP", pg.inner_text("#saveall"))
+    pg.fill("#pfrom", "1:00"); pg.dispatch_event("#pfrom", "change"); pg.fill("#pto", "2:00"); pg.dispatch_event("#pto", "change"); p = parts()
+    check("start and finish times limit what is cut", p[0][0] == 60 and p[-1][1] == 120 and ok(p), str(p))
+    pg.fill("#pfrom", "soon"); pg.dispatch_event("#pfrom", "change")
+    check("a time that makes no sense is put back", pg.input_value("#pfrom") == "1:00.0", pg.input_value("#pfrom"))
+    pg.fill("#pfrom", "0"); pg.dispatch_event("#pfrom", "change"); pg.fill("#pto", "999:00"); pg.dispatch_event("#pto", "change"); pg.fill("#plen", "60"); pg.dispatch_event("#plen", "change"); pg.click("#pall")
+    pg.select_option("#fmt", "wav")
+    r = pg.evaluate("""async () => { const o = await __as.saveAll(), list = await GVZip.read(o.zip), src = __as.buf.getChannelData(0); let at = 0, worst = 0; const names = [];
+      for (const e of list) { names.push(e.name); const v = new DataView(await (await e.blob()).arrayBuffer()), n = v.getUint32(40, true) / 2;
+        for (let i = 0; i < n; i++) { const x = Math.max(-1, Math.min(1, src[at + i])), want = Math.trunc(x < 0 ? x * 32768 : x * 32767); worst = Math.max(worst, Math.abs(v.getInt16(44 + i * 2, true) - want)); } at += n; }
+      return { names, at, len: src.length, worst }; }""")
+    check("WAV parts are numbered", r["names"] == ["talk show part 01.wav", "talk show part 02.wav", "talk show part 03.wav"], str(r["names"]))
+    check("WAV parts add back up to the original, sample for sample", r["at"] == r["len"] and r["worst"] == 0, str(r))
+    pg.select_option("#fmt", "mp3")
+    with pg.expect_download() as d:
+        pg.locator("#plist li").nth(2).locator("[data-k=save]").click()
+    check("one part can be saved on its own as MP3", d.value.suggested_filename == "talk show part 03.mp3" and os.path.getsize(d.value.path()) > 200000, d.value.suggested_filename)
+    pg.locator("#plist li").nth(0).locator("[data-k=play]").click(); pg.wait_for_timeout(300)
+    check("a part can be played", pg.evaluate("__as.parts.playing") == 0 and "Stop" in pg.locator("#plist li").nth(0).locator("[data-k=play]").inner_text())
+    pg.locator("#plist li").nth(0).locator("[data-k=play]").click()
+    check("and stopped", pg.evaluate("__as.parts.playing") == -1)
+    pg.click("#pnone")
+    check("nothing ticked: nothing to save", pg.is_disabled("#saveall"))
+    check("audio splitter fits a phone", pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 0)
+    wav = _wav_file(os.path.join(tempfile.mkdtemp(), "handed.wav"))
+    op = ctx.new_page(); op.on("pageerror", lambda e: errs.append(str(e))); op.goto(base + "open.html?gvtest"); op.set_input_files("#file", str(wav)); op.click("button[data-page='audio-split.html']")
+    _until(op, "!!(window.__as ? __as.buf : document.querySelector('#plist li'))", 15)
+    check("a file chosen on Open a file arrives in the audio splitter", op.url.split("?")[0].endswith("audio-split.html") and op.locator("#plist li").count() >= 1, op.url)
+    _axe(browser, base, "audio-split.html", lambda p: (p.set_input_files("#file", str(wav)), p.wait_for_selector("#plist li")), "audio splitter with a file open: no axe violations")
+    check("audio splitter: no errors", not errs, str(errs))
+    ctx.close()
+
+
+def test_video_split(browser, base):
+    print("video splitter and resizer")
+    errs = []
+    ctx, pg = new_page(browser, errs, viewport={"width": 390, "height": 844}, accept_downloads=True)
+    pg.goto(base + "video-split.html?gvtest")
+    # a 5 second landscape clip: red on the left, blue on the right, with a steady tone
+    pg.evaluate("""async () => { const c = document.createElement('canvas'); c.width = 320; c.height = 180; const g = c.getContext('2d'), ac = new AudioContext(), dest = ac.createMediaStreamDestination(), o = ac.createOscillator(); o.connect(dest); o.start(); await ac.resume();
+      const s = c.captureStream(30); dest.stream.getAudioTracks().forEach((t) => s.addTrack(t));
+      const rec = new MediaRecorder(s, { mimeType: 'video/webm;codecs=vp8,opus' }), ch = []; rec.ondataavailable = (e) => ch.push(e.data);
+      const done = new Promise((r) => (rec.onstop = r)); rec.start(100); const t0 = performance.now();
+      await new Promise((res) => { (function f() { const t = (performance.now() - t0) / 1000; g.fillStyle = '#d01010'; g.fillRect(0, 0, 160, 180); g.fillStyle = '#1020d0'; g.fillRect(160, 0, 160, 180); g.fillStyle = '#fff'; g.fillRect((t * 90) % 300, 84, 12, 12); t < 5.2 ? requestAnimationFrame(f) : res(); })(); });
+      rec.stop(); await done; o.stop(); window.__clip = new File([new Blob(ch, { type: 'video/webm' })], 'holiday.webm', { type: 'video/webm' }); await __vs.open(window.__clip); }""")
+    dur = pg.evaluate("__vs.video.duration")
+    check("the video opens and starts as one part", 4.5 < dur < 6 and pg.evaluate("__vs.parts.all.length") == 1 and pg.is_visible("#cv"), str(dur))
+    pg.fill("#plen", "2"); pg.dispatch_event("#plen", "change")
+    n = pg.evaluate("__vs.parts.all.length")
+    check("it splits into parts of the chosen length", n == 3, str(n))
+    check("vertical is ticked to begin with", pg.inner_text("#go") == "Make 3 videos" and pg.evaluate("[cv.width, cv.height]") == [1080, 1920], pg.inner_text("#go"))
+    check("shape sizes", pg.evaluate("[__vs.dims('16:9', 1080), __vs.dims('9:16', 1080), __vs.dims('1:1', 1080), __vs.dims('4:5', 1080), __vs.dims('4:5', 720), __vs.dims('original', 1080)]") == [[1920, 1080], [1080, 1920], [1080, 1080], [1080, 1350], [720, 900], [320, 180]])
+    px = lambda fx, fy: pg.evaluate("([x, y]) => [...cv.getContext('2d').getImageData(Math.round((cv.width - 1) * x), Math.round((cv.height - 1) * y), 1, 1).data].slice(0, 3)", [fx, fy])
+    red = lambda c: c[0] > 130 and c[2] < 90
+    blue = lambda c: c[2] > 130 and c[0] < 90
+    pg.evaluate("__vs.seek(1)"); pg.wait_for_timeout(300)
+    check("fill: the picture covers the frame, cropped in the middle", red(px(0.05, 0.05)) and blue(px(0.95, 0.95)), f"{px(0.05, 0.05)} {px(0.95, 0.95)}")
+    pg.fill("#cx", "0")
+    check("moving the crop left shows the left side only", red(px(0.05, 0.05)) and red(px(0.95, 0.95)))
+    pg.fill("#cx", "100")
+    check("moving the crop right shows the right side only", blue(px(0.05, 0.05)) and blue(px(0.95, 0.95)))
+    check("a wide video in a tall frame has no up and down crop", pg.is_disabled("#cy") and pg.is_enabled("#cx"))
+    pg.locator("#cv").scroll_into_view_if_needed(); bb = pg.locator("#cv").bounding_box()
+    pg.mouse.move(bb["x"] + bb["width"] / 2, bb["y"] + bb["height"] / 2); pg.mouse.down(); pg.mouse.move(bb["x"] + bb["width"] * 1.5, bb["y"] + bb["height"] / 2, steps=5); pg.mouse.up()
+    check("the picture can be dragged to move the crop", int(pg.input_value("#cx")) < 70, pg.input_value("#cx"))
+    pg.fill("#cx", "50")
+    pg.select_option("#fit", "bars")
+    check("bars: the whole picture with black above and below", sum(px(0.5, 0.03)) < 20 and sum(px(0.5, 0.97)) < 20 and red(px(0.03, 0.5)) and blue(px(0.97, 0.5)) and not pg.is_visible("#cx"), f"{px(0.5, 0.03)} {px(0.03, 0.5)}")
+    pg.select_option("#fit", "blur")
+    top = px(0.1, 0.05)
+    check("blurred background: soft darker colour instead of black bars", top[0] > 60 and top[0] < 180 and top[2] < 90 and red(px(0.03, 0.5)), str(top))
+    pg.select_option("#fit", "fill")
+    # fast export, two shapes
+    pg.check("input[name=shape][value='4:5']"); pg.select_option("#res", "720"); pg.select_option("#fps", "24"); pg.select_option("#vfmt", "webm")
+    check("two shapes double the count", pg.inner_text("#go") == "Make 6 videos", pg.inner_text("#go"))
+    probe = """async (i) => { const r = __vs.results[i], v = document.createElement('video'); v.src = r.url; v.muted = true;
+      await new Promise((res, rej) => { v.onloadedmetadata = res; v.onerror = rej; });
+      if (!isFinite(v.duration)) await new Promise((res) => { v.ontimeupdate = () => { if (isFinite(v.duration)) res(); }; v.currentTime = 1e101; setTimeout(res, 4000); });
+      const d = v.duration; await new Promise((res) => { v.onseeked = res; v.currentTime = d / 2; setTimeout(res, 3000); });
+      const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight; const g = c.getContext('2d'); g.drawImage(v, 0, 0);
+      const at = (x, y) => [...g.getImageData(Math.round((c.width - 1) * x), Math.round((c.height - 1) * y), 1, 1).data].slice(0, 3);
+      let peak = 0; try { const ac = new OfflineAudioContext(1, 1, 48000), a = await ac.decodeAudioData(await r.blob.arrayBuffer()); for (const x of a.getChannelData(0)) peak = Math.max(peak, Math.abs(x)); } catch (_) { peak = -1; }
+      return { name: r.name, fast: r.fast, d, w: v.videoWidth, h: v.videoHeight, left: at(0.05, 0.05), right: at(0.95, 0.95), peak, size: r.blob.size }; }"""
+    pg.evaluate("__vs.run()")
+    res = [pg.evaluate(probe, i) for i in range(pg.evaluate("__vs.results.length"))]
+    names = [r["name"] for r in res]
+    check("every part is made in every shape, with numbered names", names == [f"holiday part {p:02d} {s}.webm" for p in (1, 2, 3) for s in ("9x16", "4x5")], str(names))
+    lens = pg.evaluate("__vs.parts.all.map((p) => p.end - p.start)")
+    check("fast export: sizes match the shapes", [(r["w"], r["h"]) for r in res] == [(720, 1280), (720, 900)] * 3, str([(r["w"], r["h"]) for r in res]))
+    check("fast export: each video lasts as long as its part", all(abs(r["d"] - lens[i // 2]) < 0.15 for i, r in enumerate(res)), f"{[r['d'] for r in res]} vs {lens}")
+    check("fast export: picture and sound are there", all(red(r["left"]) and blue(r["right"]) and r["peak"] > 0.2 for r in res), str(res))
+    check("fast export was used", all(r["fast"] for r in res), str([r["fast"] for r in res]))
+    check("save links and the ZIP button appear", pg.locator("#results a[download]").count() == 6 and pg.is_visible("#zip") and "Done: 6 videos" in pg.inner_text("#status"), pg.inner_text("#status"))
+    with pg.expect_download() as d:
+        pg.click("#zip")
+    check("all videos can be saved as one ZIP", d.value.suggested_filename == "holiday parts.zip" and os.path.getsize(d.value.path()) > sum(r["size"] for r in res), d.value.suggested_filename)
+    saved = []
+    for i in (1, 3, 5):
+        with pg.expect_download() as d:
+            pg.locator("#results a[download]").nth(i).click()
+        path = os.path.join(tempfile.mkdtemp(), d.value.suggested_filename); d.value.save_as(path); saved.append(path)
+    # real time export of a single part
+    pg.uncheck("input[name=shape][value='4:5']"); pg.select_option("#mode", "real"); pg.click("#pnone"); pg.locator("#plist li").nth(1).locator("input[type=checkbox]").check()
+    pg.evaluate("__vs.run()"); r = pg.evaluate(probe, 0)
+    check("real time export: one ticked part, right name and size", pg.evaluate("__vs.results.length") == 1 and r["name"] == "holiday part 02 9x16.webm" and (r["w"], r["h"]) == (720, 1280) and not r["fast"], str(r))
+    check("real time export: about as long as the part, with picture and sound", abs(r["d"] - lens[1]) < 0.35 and red(r["left"]) and blue(r["right"]) and r["peak"] > 0.2, str(r))
+    pg.click("#pall"); pg.click("#go"); pg.wait_for_timeout(700)
+    check("while working, the settings are held and Cancel shows", pg.is_visible("#cancel") and pg.is_disabled("#fit") and pg.is_disabled("#plen") and pg.is_disabled("#go"))
+    pg.click("#cancel"); _until(pg, "!__vs.busy", 15)
+    check("Cancel stops the work and frees the controls", not pg.evaluate("__vs.busy") and pg.evaluate("__vs.results.length") < 3 and "Cancelled" in pg.inner_text("#status") and pg.is_enabled("#fit") and pg.is_enabled("#plen"), pg.inner_text("#status"))
+    pg.locator("#plist li").nth(0).locator("[data-k=play]").click(); pg.wait_for_timeout(600)
+    check("a part can be played in the preview", pg.evaluate("__vs.parts.playing") == 0 and not pg.evaluate("__vs.video.paused"))
+    _until(pg, "__vs.parts.playing === -1", 8)
+    check("and it stops at the end of the part", pg.evaluate("__vs.video.paused") and abs(pg.evaluate("__vs.video.currentTime") - 2) < 0.4, str(pg.evaluate("__vs.video.currentTime")))
+    check("video splitter fits a phone", pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 0)
+    _axe(browser, base, "video-split.html", lambda p: (p.set_input_files("#file", saved[0]), p.wait_for_selector("#plist li", state="visible", timeout=15000)), "video splitter with a video open: no axe violations")
+    op = ctx.new_page(); op.on("pageerror", lambda e: errs.append(str(e))); op.goto(base + "open.html?gvtest"); op.set_input_files("#file", saved[0]); op.click("button[data-page='video-split.html']")
+    _until(op, "!!document.querySelector('#plist li')", 20)
+    check("a video chosen on Open a file arrives in the video splitter", op.url.split("?")[0].endswith("video-split.html") and op.locator("#plist li").count() == 1, op.url)
+    check("video splitter: no errors", not errs, str(errs))
+    # joining the 4:5 parts again in the video editor
+    ed = ctx.new_page(); ed.on("pageerror", lambda e: errs.append(str(e))); ed.goto(base + "video.html?gvtest&tab=pro")
+    for path in saved:
+        before = ed.evaluate("__ve.state.clips.length"); ed.set_input_files("#clipfile", path); _until(ed, f"__ve.state.clips.length === {before + 1}", 15)
+    ed.select_option("#aspect", "4:5"); ed.wait_for_timeout(300)
+    st = ed.evaluate("__ve.state")
+    check("the editor joins the parts with straight cuts and the full length", len(st["clips"]) == 3 and all(c["trans"] == "cut" for c in st["clips"]) and abs(st["total"] - sum(lens)) < 0.4, f"{st['total']} vs {sum(lens)}")
+    ed.evaluate("__ve.seek(2.8)"); ed.wait_for_timeout(600)
+    corner = ed.evaluate("(() => { const d = cv.getContext('2d').getImageData(4, 4, 1, 1).data; return [cv.width, cv.height, d[0], d[1], d[2]]; })()")
+    check("the editor has the 4:5 shape and the parts fill it with no bars", corner[:2] == [720, 900] and corner[2] > 130 and corner[4] < 90, str(corner))
+    # the steady tone should carry on across both joins: look for the longest silence around each one
+    gaps = ed.evaluate("""async () => { const b = await __ve.mixAudio(__ve.state.total), d = b.getChannelData(0), r = b.sampleRate, c = __ve.state.clips, out = []; let t = 0;
+      for (let k = 0; k < c.length - 1; k++) { t += c[k].out - c[k].in; let run = 0, worst = 0; for (let i = Math.round((t - 0.25) * r); i < Math.round((t + 0.25) * r); i++) { if (Math.abs(d[i]) < 0.03) { run++; worst = Math.max(worst, run); } else run = 0; } out.push(Math.round(worst / r * 1000)); } return out; }""")
+    print("    silence at the joins in milliseconds:", gaps)
+    check("sound carries across the joins with no gap you would notice", len(gaps) == 2 and max(gaps) <= 40, str(gaps))
+    ed.evaluate("__ve.hubSum()"); ed.click("#tab-a"); ed.click("#hauto"); _until(ed, "document.querySelectorAll('#hauto-log li').length > 1", 25)
+    check("Auto keeps the 4:5 shape for 4:5 clips", ed.input_value("#aspect") == "4:5", ed.input_value("#aspect"))
+    check("joining: no errors", not errs, str(errs))
+    ctx.close()
+
+
 def test_video_pro(browser, base):
     print("video editor: speed, grade, zoom, green screen, stabilise, text, subtitles, ducking, screen, export options")
     import tempfile, zlib, struct
@@ -4241,7 +4415,7 @@ def test_flows(browser, base):
     pg.goto(base + "index.html")
     check("six goals are offered", pg.locator(".flow").count() == 6 and "project" in pg.inner_text("#h-flows"))
     hrefs = pg.evaluate("() => Array.from(document.querySelectorAll('.flow a')).map(a => a.getAttribute('href'))")
-    import os
+    import os, tempfile
     root = os.path.join(os.path.dirname(__file__), "..")
     bad = [h for h in hrefs if not os.path.exists(os.path.join(root, h.split("?")[0].split("#")[0]))]
     check("every step links to a page that exists", len(hrefs) >= 10 and not bad, str(bad))
@@ -4642,7 +4816,7 @@ def test_open_file(browser, base):
     missing = [(p, i) for p, i in tools if not re.search(r'<input[^>]*id="%s"' % i, open(f"{ROOT}/{p}").read())]
     check("open: every listed tool has the file box it names", not missing, str(missing))
     for page, _ in tools:
-        if page in ("video.html", "video-to-audio.html", "tags.html"):
+        if page in ("video.html", "video-split.html", "video-to-audio.html", "tags.html"):
             continue
         pg.goto(base + "open.html?gvtest")
         pg.set_input_files("#file", a)
@@ -4665,7 +4839,7 @@ def test_open_file(browser, base):
     check("open: the tag editor is offered for an MP3", pg.locator('.openpick[data-page="tags.html"]').count() == 1)
     pg.click("#forget"); pg.set_input_files("#file", clip)
     pages = pg.eval_on_selector_all(".openpick", "e => e.map(x => x.dataset.page)")
-    check("open: a video is offered the video tools", pages == ["bleep.html", "video.html", "video-to-audio.html"], str(pages))
+    check("open: a video is offered the video tools", pages == ["bleep.html", "video.html", "video-split.html", "video-to-audio.html"], str(pages))
     note = f"{d}/notes.txt"; open(note, "w").write("hello")
     pg.click("#forget"); pg.set_input_files("#file", note)
     check("open: other files are refused politely", "not an audio or video file" in pg.inner_text("#status"))
@@ -4699,7 +4873,7 @@ def test_awake(browser, base):
     ctx.close()
 
 
-TESTS = (test_pages, test_a11y, test_editor, test_dj, test_dj_extras, test_dj_four, test_stems, test_grid, test_controls, test_console, test_backup_history, test_tools, test_editor_dsp, test_denoise, test_record, test_studio, test_mixer, test_midi, test_sig_markers, test_studio_rec, test_tempo, test_master, test_keys_samples, test_desktop, test_learn, test_home, test_views, test_lessons, test_video, test_video_music, test_video_pro, test_video_basics, test_video_more, test_spectrogram, test_metronome, test_looper, test_chords, test_visualizer, test_quicktools, test_pitchtools, test_utilities, test_audio, test_tags, test_videohub, test_workspace, test_session, test_tuner_midi, test_practice, test_vocals, test_synth, test_roll_plus, test_automation, test_autodj, test_transitions, test_automix_pro, test_keylock, test_mixmaker_pro, test_setrecord, test_preview, test_energy, test_mixpoints, test_djedit, test_libexport, test_setmap, test_demotracks, test_automix_view, test_demolink, test_toolsearch, test_share_link, test_favorites, test_flows, test_heropads, test_themes, test_reference, test_repair, test_rhythm, test_export_speed, test_djimport, test_mixmaker, test_batch, test_bleep, test_open_file, test_awake, test_offline)
+TESTS = (test_pages, test_a11y, test_editor, test_dj, test_dj_extras, test_dj_four, test_stems, test_grid, test_controls, test_console, test_backup_history, test_tools, test_editor_dsp, test_denoise, test_record, test_studio, test_mixer, test_midi, test_sig_markers, test_studio_rec, test_tempo, test_master, test_keys_samples, test_desktop, test_learn, test_home, test_views, test_lessons, test_video, test_video_music, test_video_split, test_audio_split, test_video_pro, test_video_basics, test_video_more, test_spectrogram, test_metronome, test_looper, test_chords, test_visualizer, test_quicktools, test_pitchtools, test_utilities, test_audio, test_tags, test_videohub, test_workspace, test_session, test_tuner_midi, test_practice, test_vocals, test_synth, test_roll_plus, test_automation, test_autodj, test_transitions, test_automix_pro, test_keylock, test_mixmaker_pro, test_setrecord, test_preview, test_energy, test_mixpoints, test_djedit, test_libexport, test_setmap, test_demotracks, test_automix_view, test_demolink, test_toolsearch, test_share_link, test_favorites, test_flows, test_heropads, test_themes, test_reference, test_repair, test_rhythm, test_export_speed, test_djimport, test_mixmaker, test_batch, test_bleep, test_open_file, test_awake, test_offline)
 
 
 def main():

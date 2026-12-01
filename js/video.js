@@ -7,7 +7,7 @@
   const AC = window.AudioContext || window.webkitAudioContext;
   const ctx = new AC();
   const cv = $('cv'), g = cv.getContext('2d', { willReadFrequently: false });
-  const ASPECT = { '16:9': [1280, 720], '9:16': [720, 1280], '1:1': [720, 720] };
+  const ASPECT = { '16:9': [1280, 720], '9:16': [720, 1280], '1:1': [720, 720], '4:5': [720, 900] };
   const fmt = (s) => { s = Math.max(0, s || 0); const m = Math.floor(s / 60); return m + ':' + (s - m * 60).toFixed(1).padStart(4, '0'); };
   const say = (t) => { $('status').textContent = t; };
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -851,10 +851,10 @@
       return n ? 10 * Math.log10(sum / n + 1e-12) : null;
     } catch (_) { return null; }
   }
-  function sizeOf() { const c = clips[0]; if (!c) return 'landscape'; const w = c.v.videoWidth, h = c.v.videoHeight; return h > w * 1.1 ? 'portrait' : w > h * 1.1 ? 'landscape' : 'square'; }
+  function sizeOf() { const c = clips[0]; if (!c) return 'landscape'; const w = c.v.videoWidth, h = c.v.videoHeight; if (Math.abs(h / w - 1.25) < 0.03) return 'tall'; return h > w * 1.1 ? 'portrait' : w > h * 1.1 ? 'landscape' : 'square'; }
   async function apply(cfg) {
     const log = []; if (!clips.length) return log; pause();
-    let as = cfg.aspect; if (!as || as === 'auto') { const o = sizeOf(); as = o === 'portrait' ? '9:16' : o === 'square' ? '1:1' : '16:9'; }
+    let as = cfg.aspect; if (!as || as === 'auto') { const o = sizeOf(); as = o === 'tall' ? '4:5' : o === 'portrait' ? '9:16' : o === 'square' ? '1:1' : '16:9'; }
     aspect = as; $('aspect').value = as; log.push('Video shape set to ' + as + '.');
     if (cfg.cut) {
       const orig = clips.slice(); let removed = 0;
