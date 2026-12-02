@@ -1,7 +1,7 @@
 /* GoVibeMix — loop and sample maker. Builds drum, bass, chord and melody loops from the Studio instruments, renders them offline, and offers WAV, MIDI and Studio hand-off. */
 (() => {
   const $ = (id) => document.getElementById(id), T = window.GVTheory, Core = window.GVStudioCore;
-  let ctx = null, playing = null, cat = 'All'; const cache = new Map();
+  let ctx = null, playing = null, cat = 'All', want = ''; const cache = new Map();
   const say = (t) => { $('status').textContent = t; };
   const getCtx = () => (ctx = ctx || new (window.AudioContext || window.webkitAudioContext)());
   /* iPhone: the silent switch mutes Web Audio, so play through an audio element instead; the context must be made and resumed inside the tap */
@@ -98,14 +98,49 @@
     mk('Open in Studio', () => { const p = params(), { spec } = projectFor(item, p); try { localStorage.setItem('govibe.loop', JSON.stringify({ bpm: p.bpm, bars: p.bars, spec })); location.href = 'studio.html?from=samples'; } catch (_) { say('Could not hand over to the Studio.'); } });
     return d;
   }
-  function list() { stop(); const box = $('list'); box.innerHTML = ''; CATALOG.filter((i) => cat === 'All' || i.cat === cat).forEach((i) => box.appendChild(card(i))); }
+  function list() { stop(); const box = $('list'); box.innerHTML = ''; CATALOG.filter((i) => cat === 'All' || i.cat === cat).sort((a, b) => (b.name === want) - (a.name === want)).forEach((i) => box.appendChild(card(i))); }
   function progs() { const m = $('mode').value, keep = $('prog').value; $('prog').innerHTML = ''; Object.keys(T.PROGS[m]).forEach((k) => { const o = document.createElement('option'); o.textContent = k; $('prog').appendChild(o); }); if ([...$('prog').options].some((o) => o.value === keep)) $('prog').value = keep; }
   T.NAMES.forEach((n, i) => { const o = document.createElement('option'); o.value = i; o.textContent = n; $('root').appendChild(o); });
   progs(); $('mode').onchange = () => { progs(); stop(); };
   ['bpm', 'root', 'bars', 'prog', 'seed'].forEach((id) => { $(id).onchange = stop; });
   ['All', 'Drums', 'Bass', 'Chords', 'Melody'].forEach((c, i) => { const b = document.createElement('button'); b.className = 'btn'; b.textContent = c; b.setAttribute('aria-pressed', i === 0); b.onclick = () => { cat = c; [...$('cats').children].forEach((x) => x.setAttribute('aria-pressed', x === b)); list(); }; $('cats').appendChild(b); });
+
+  /* Reads a short request with fixed rules (no AI) and returns controls to set. Exported for tests. */
+  function describe(text) {
+    const t = ' ' + String(text || '').toLowerCase().replace(/[,.;!]/g, ' ').replace(/\s+/g, ' ') + ' ', has = (re) => re.test(t), out = { found: [] };
+    const STY = [[/\bhouse\b|\bdance\b|\bclub\b/, 'House', 124], [/boom ?bap|\bhip ?hop\b|\brap\b/, 'Boom bap', 90], [/\btrap\b/, 'Trap', 140], [/break ?beat|\bfunk\b/, 'Breakbeat', 100], [/reggaeton|dembow|\blatin\b/, 'Reggaeton', 95], [/drum and bass|\bdnb\b|drum n bass|\bjungle\b/, 'Drum and bass', 172], [/\blo ?fi\b|\bchill\b|\brelax|\bstudy\b|\bsleep/, 'Lofi', 80]];
+    for (const [re, name, bpm] of STY) if (has(re)) { out.style = name; out.bpm = bpm; out.found.push(name); break; }
+    const m = t.match(/(\d{2,3}) ?bpm/) || t.match(/\bat (\d{2,3})\b/) || t.match(/\btempo (\d{2,3})\b/);
+    if (m && +m[1] >= 60 && +m[1] <= 180) { out.bpm = +m[1]; out.found.push(m[1] + ' BPM'); }
+    else if (!out.style) { if (has(/\bslow\b|\bcalm\b|\bsoft\b|\bgentle\b/)) { out.bpm = 75; out.found.push('slow'); } else if (has(/\bfast\b|\bhigh energy\b|\benergetic\b|\baggressive\b|\bworkout\b/)) { out.bpm = 140; out.found.push('fast'); } else if (has(/\bmedium\b|\bmid tempo\b/)) { out.bpm = 105; out.found.push('medium'); } }
+    const k = t.match(/(?:\bin |\bkey of |\bkey )(?:the key of )?([a-g]) ?(#|sharp|b|flat)?(?= |$)( ?(?:major|minor|maj|min))?/) || t.match(/\b([a-g]) ?(#|sharp|b|flat)? ?(major|minor|maj|min)\b/);
+    if (k) { let r = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 }[k[1]]; if (/#|sharp/.test(k[2] || '')) r += 1; else if (/b|flat/.test(k[2] || '')) r -= 1; out.root = (r + 12) % 12; out.found.push(T.NAMES[out.root]); const mm = (k[3] || '').trim(); if (mm) out.minor = /^min/.test(mm); }
+    const MOODS = [[/\bdark\b|\bscary\b|\bmoody\b|\bnight/, true, 'dark'], [/\bepic\b|\bcinematic\b|\bheroic\b/, true, 'epic'], [/\bsad\b|\bmelanchol|\bemotional\b|\bnostalgi/, false, 'emotional'], [/\bjazz|\bsmooth\b/, false, 'jazz'], [/\brock\b/, false, 'rock'], [/\bhappy\b|\bbright\b|\bupbeat\b|\bpop\b|\bsunny\b|\bsummer\b/, false, 'pop'], [/\b50s\b|\boldies\b|\bdoo ?wop\b/, false, '50s']];
+    for (const [re, minor, tag] of MOODS) if (has(re)) { out.mood = tag; if (out.minor === undefined) out.minor = tag === 'emotional' ? false : (tag === 'jazz' && out.style === 'Lofi' ? true : minor); out.found.push(tag); break; }
+    if (out.minor === undefined && has(/\bminor\b/)) { out.minor = true; out.found.push('minor'); } else if (out.minor === undefined && has(/\bmajor\b/)) { out.minor = false; out.found.push('major'); }
+    if (out.style === 'Lofi' && !out.mood) out.mood = 'jazz';
+    const bm = t.match(/\b(1|2|4|8) ?bars?\b/); if (bm) { out.bars = +bm[1]; out.found.push(bm[1] + (bm[1] === '1' ? ' bar' : ' bars')); }
+    if (has(/\bdrums?\b|\bbeats?\b|\brhythm\b|\bgroove\b/) || (out.style && !has(/\bbass|chord|pad|melod|lead|tune/))) out.cat = 'Drums'; else if (has(/\bbass/)) out.cat = 'Bass'; else if (has(/\bchords?\b|\bpads?\b|\bkeys\b/)) out.cat = 'Chords'; else if (has(/\bmelod|\blead\b|\btune\b|\bhook\b/)) out.cat = 'Melody';
+    if (out.cat) out.found.push(out.cat.toLowerCase());
+    if (has(/\banother\b|\bnew one\b|\bdifferent\b|\bagain\b/)) out.again = true;
+    return out;
+  }
+  function applyDescribe(text) {
+    const d = describe(text); if (!d.found.length) { $('dnote').textContent = 'I did not recognise any of those words. Try a style (lofi, trap, house), a mood (dark, happy), a tempo (90 bpm), a key (in D minor) or a type (bass, chords, melody).'; return d; }
+    stop();
+    if (d.bpm) $('bpm').value = d.bpm; if (d.root !== undefined) $('root').value = d.root; if (d.minor !== undefined) { $('mode').value = d.minor ? 'minor' : 'major'; progs(); }
+    if (d.bars) $('bars').value = d.bars;
+    if (d.mood) { const pick = { dark: 'dark', epic: 'epic', emotional: 'emotional', jazz: 'jazz', rock: 'rock', pop: 'pop', '50s': '50s' }[d.mood]; const o = [...$('prog').options].find((x) => x.value.includes('(' + pick + ')')); if (o) $('prog').value = o.value; }
+    if (d.again) $('seed').value = Math.min(99, (+$('seed').value || 1) + 1);
+    want = d.style ? CATALOG.find((i) => i.cat === 'Drums' && i.name.indexOf(d.style) === 0)?.name || '' : '';
+    cat = d.cat || 'All'; [...$('cats').children].forEach((x) => x.setAttribute('aria-pressed', x.textContent === cat)); list();
+    $('dnote').textContent = 'Set from your words: ' + d.found.join(', ') + '. Press Play on a loop below, or change any setting.';
+    $('status').textContent = 'Settings updated. Pick a loop and press Play.';
+    return d;
+  }
+  $('dform').onsubmit = (e) => { e.preventDefault(); applyDescribe($('desc').value); };
   list();
   if (window.GVSession) GVSession.bind({ bpm: $('bpm'), root: $('root'), minor: { el: $('mode'), read: () => $('mode').value === 'minor', write: (m) => { $('mode').value = m ? 'minor' : 'major'; } } });
   window.addEventListener('pagehide', stop);
-  if (/[?&]gvtest\b/.test(location.search)) window.__sm = { CATALOG, params, render, projectFor, midiFile, get playing() { return !!playing; } };
+  if (/[?&]gvtest\b/.test(location.search)) window.__sm = { describe, applyDescribe, CATALOG, params, render, projectFor, midiFile, get playing() { return !!playing; } };
 })();

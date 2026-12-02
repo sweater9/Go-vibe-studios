@@ -1732,6 +1732,13 @@ def test_keys_samples(browser, base):
     # loops
     pg.goto(base + "samples.html?gvtest"); pg.wait_for_function("() => window.__sm", timeout=10000)
     check("catalog has drums, bass, chords and a melody", pg.locator(".loopcard").count() == 15, str(pg.locator(".loopcard").count()))
+    pg.fill("#desc", "dark trap in F# minor 2 bars"); pg.press("#desc", "Enter")
+    check("describe box sets tempo, key, mode, length, progression and shows the trap card first", pg.input_value("#bpm") == "140" and pg.input_value("#root") == "6" and pg.input_value("#mode") == "minor" and pg.input_value("#bars") == "2" and "(dark)" in pg.input_value("#prog") and pg.locator(".loopcard").count() == 7 and "Trap" in pg.locator(".loopcard").first.inner_text(), pg.input_value("#bpm") + pg.input_value("#prog"))
+    pg.fill("#desc", "happy bass in Bb major at 120"); pg.press("#desc", "Enter")
+    check("describe box picks bass loops, B flat major and 120 BPM", pg.input_value("#bpm") == "120" and pg.input_value("#root") == "10" and pg.input_value("#mode") == "major" and pg.locator(".loopcard").count() == 4, str(pg.locator(".loopcard").count()))
+    pg.fill("#desc", "blah blah"); pg.press("#desc", "Enter")
+    check("describe box explains when it recognises nothing and keeps settings", "did not recognise" in pg.inner_text("#dnote") and pg.input_value("#bpm") == "120")
+    pg.click("#cats button >> nth=0")
     pg.fill("#bpm", "100"); pg.select_option("#root", "0"); pg.select_option("#bars", "2")
     pg.get_by_role("button", name="Play House", exact=True).click(); pg.wait_for_function("() => __sm.playing", timeout=20000); check("loop plays", True)
     pg.get_by_role("button", name="Play House", exact=True).click(); check("loop stops", not pg.evaluate("__sm.playing"))

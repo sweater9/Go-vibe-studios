@@ -37,6 +37,15 @@
   <p class="lead">Make drum loops, basslines, chord loops and melodies in the key and tempo you choose. Every sound is generated in your browser, so there are no samples to license: use the results in your own music. Download as WAV or MIDI, or open one as an editable track in the Studio.</p>
 
   <div class="panel">
+    <h2>Describe your loop</h2>
+    <form class="row" id="dform" style="align-items:flex-end">
+      <label class="ctl" style="flex:1;min-width:220px">What do you want?<input type="text" id="desc" maxlength="120" placeholder="chill lofi beat, 80 bpm, A minor" autocomplete="off"></label>
+      <button class="btn" type="submit" id="dgo">Make it</button>
+    </form>
+    <p class="status" id="dnote" role="status">Try words like dark, happy, lofi, trap, house, jazz, bass, chords, melody, 90 bpm, in D minor, 2 bars. This reads your words with simple rules in your browser and sets the controls below. It is not an AI model.</p>
+  </div>
+
+  <div class="panel">
     <h2>Settings</h2>
     <div class="row" style="align-items:flex-end">
       <label class="ctl">Tempo (BPM)<input type="number" id="bpm" min="60" max="180" value="100"></label>
