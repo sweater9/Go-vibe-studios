@@ -10,7 +10,7 @@
   const pos = {}; const at = (shape) => (pos[shape] = pos[shape] || { x: 0.5, y: 0.5 });
   let ac = null, v = null, url = null, file = null, name = 'video', source = null, spk = null, recDest = null, sound, busy = false, cancelled = false, results = [], raf = 0, playEnd = null, seekMisses = 0;
 
-  const parts = P.mount($('parts'), { onChange: () => { stopPlay(); count(); }, onPlay: (i) => (parts.playing === i ? stopPlay() : playPart(i)) });
+  const parts = P.mount($('parts'), { position: () => +$('pos').value, onChange: () => { stopPlay(); count(); }, onPlay: (i) => (parts.playing === i ? stopPlay() : playPart(i)) });
   const shapes = () => [...document.querySelectorAll('input[name=shape]:checked')].map((x) => x.value);
   const dims = (shape, res) => {
     if (shape !== 'original') { const [w, h] = SIZES[shape], k = res / 1080; return [Math.round(w * k / 2) * 2, Math.round(h * k / 2) * 2]; }
@@ -230,7 +230,7 @@
   }
   function working(on) {
     busy = on; parts.lock(on); document.querySelectorAll('#work select, #work input').forEach((x) => { if (!x.closest('#parts')) x.disabled = on; }); $('again').disabled = on;
-    $('cancel').classList.toggle('hidden', !on); $('busy').classList.toggle('hidden', !on); if (window.GVAwake) GVAwake.set('video-split', on); count();
+    $('cancel').classList.toggle('hidden', !on); $('busy').classList.toggle('hidden', !on); $('pct').classList.toggle('hidden', !on); if (!on) $('pct').textContent = ''; if (window.GVAwake) GVAwake.set('video-split', on); count();
   }
   async function run() {
     const s = settings(), chosen = parts.chosen; if (busy || !v || !chosen.length || !s.shapes.length) return null;
@@ -244,7 +244,8 @@
       if (fast) { say('Reading the sound…'); await nap(); pcm = await decodeSound(); fast = !!pcm; }
       for (let k = 0; k < jobs.length && !cancelled; k++) {
         const job = jobs[k], label = 'video ' + (k + 1) + ' of ' + jobs.length;
-        const progress = (x) => { $('busy').value = (k + x) / jobs.length; say('Making ' + label + ', ' + Math.round(x * 100) + '% (keep this page open)'); };
+        /* the status line is read aloud, so it changes once per video; the percentage sits outside it */
+        const progress = (x) => { $('busy').value = (k + x) / jobs.length; $('pct').textContent = Math.round(x * 100) + '% of this video'; const msg = 'Making ' + label + ' (keep this page open)'; if ($('status').textContent !== msg) say(msg); };
         progress(0);
         let out = fast ? await exportFast(job, s, pcm, progress) : null;
         if (!out && !cancelled) { fast = false; out = await exportReal(job, s, progress); }

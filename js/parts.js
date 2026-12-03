@@ -12,7 +12,7 @@ window.GVParts = (() => {
     return out;
   }
   const el = (tag, props, ...kids) => { const n = document.createElement(tag); Object.entries(props || {}).forEach(([k, v]) => { if (k === 'class') n.className = v; else if (k === 'text') n.textContent = v; else n.setAttribute(k, v); }); n.append(...kids); return n; };
-  /* o: { onChange(), onPlay(i), onSave(i) (optional) } */
+  /* o: { onChange(), onPlay(i), onSave(i) (optional), position() (optional, adds Start here and Finish here) } */
   function mount(host, o) {
     let dur = 0, from = 0, to = 0, len = MAX, parts = [], playing = -1, locked = false;
     const field = (label, props) => { const input = el('input', props); return [el('label', { class: 'ctl' }, label, input), input]; };
@@ -21,7 +21,21 @@ window.GVParts = (() => {
     const [l3, ito] = field('Finish at', { type: 'text', id: 'pto', autocomplete: 'off' });
     const sum = el('p', { class: 'status', id: 'psum', role: 'status' }), all = el('button', { type: 'button', class: 'btn mini', id: 'pall', text: 'Tick all' }), none = el('button', { type: 'button', class: 'btn mini', id: 'pnone', text: 'Untick all' });
     const list = el('ol', { class: 'splitlist', id: 'plist', 'aria-label': 'Parts' });
-    host.append(el('div', { class: 'row splitset' }, l1, l2, l3), sum, el('div', { class: 'row' }, all, none), list);
+    const here = [];
+    if (o.position) {
+      const mark = (id, text, isStart) => {
+        const b = el('button', { type: 'button', class: 'btn mini', id, text });
+        b.onclick = () => {
+          const t = round(Math.min(dur, Math.max(0, o.position())));
+          if ((isStart ? to - t : t - from) <= TAIL) { sum.textContent = isStart ? 'Move the preview before the finish time, then press Start here.' : 'Move the preview after the start time, then press Finish here.'; return; }
+          if (isStart) from = t; else to = t;
+          replan();
+        };
+        return b;
+      };
+      here.push(el('div', { class: 'row splithere' }, mark('phere1', 'Start here', true), mark('phere2', 'Finish here', false), el('span', { class: 'status', text: 'Uses the preview position.' })));
+    }
+    host.append(el('div', { class: 'row splitset' }, l1, l2, l3), ...here, sum, el('div', { class: 'row' }, all, none), list);
     function summary() {
       const on = parts.filter((p) => p.on).length, cut = parts.length === LIMIT && to - parts[LIMIT - 1].end > TAIL;
       sum.textContent = parts.length + (parts.length === 1 ? ' part, ' : ' parts, ') + on + ' ticked. Changing the length of a part moves the parts after it.' + (cut ? ' Only the first ' + LIMIT + ' parts are listed: use a longer part length.' : '');

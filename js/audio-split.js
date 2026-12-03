@@ -3,7 +3,8 @@
   const Q = window.GVQuick, P = window.GVParts, $ = (id) => document.getElementById(id), say = (t) => { $('status').textContent = t; };
   const MAX_BYTES = 300 * 1024 * 1024, MAX_ZIP = 1024 * 1024 * 1024;
   let buf = null, pk = null, name = 'audio', src = null, raf = 0, busy = false, cancelled = false;
-  const parts = P.mount($('parts'), { onChange: () => { stop(); paint(); count(); }, onPlay: (i) => (parts.playing === i ? stop() : play(i)), onSave: (i) => saveOne(i) });
+  const showPos = (t) => { $('pos').value = t; $('postime').textContent = 'Preview at ' + P.fmt(+$('pos').value) + '.'; $('pos').setAttribute('aria-valuetext', P.fmt(+$('pos').value)); };
+  const parts = P.mount($('parts'), { position: () => +$('pos').value, onChange: () => { stop(); paint(+$('pos').value); count(); }, onPlay: (i) => (parts.playing === i ? stop() : play(i)), onSave: (i) => saveOne(i) });
   const count = () => { const n = parts.chosen.length; $('saveall').textContent = 'Save ' + n + (n === 1 ? ' part' : ' parts') + ' as a ZIP'; $('saveall').disabled = busy || !n; };
   function paint(at) {
     if (!buf) return;
@@ -19,21 +20,27 @@
     if (busy) return say('Wait for the current save to finish, or press Cancel.');
     if (f.size > MAX_BYTES) return say('That file is over 300 MB, which is too big to open here.');
     let b; try { say('Reading ' + f.name + '…'); stop(); b = await Q.decode(f); } catch (e) { return say('Could not read that file: ' + ((e && e.message) || 'unknown error')); }
-    buf = b; name = Q.clean(f.name); pk = Q.peaks(buf, 1200); $('split').classList.remove('hidden'); $('drop').classList.add('hidden'); parts.setDuration(buf.duration);
+    buf = b; name = Q.clean(f.name); pk = Q.peaks(buf, 1200); $('split').classList.remove('hidden'); $('drop').classList.add('hidden'); $('pos').max = buf.duration; showPos(0); parts.setDuration(buf.duration);
     say(name + ' · ' + P.fmt(buf.duration) + ', ' + buf.numberOfChannels + ' channel' + (buf.numberOfChannels > 1 ? 's' : '') + ', ' + buf.sampleRate + ' Hz.');
   }
   Q.hook($('drop'), open);
   $('again').onclick = () => $('file').click();
   function stop() {
-    cancelAnimationFrame(raf); const s = src; src = null; if (s) { s.onended = null; try { s.stop(); } catch (_) { /* ended */ } }
-    if (parts && parts.playing >= 0) { parts.mark(-1); paint(); }
+    cancelAnimationFrame(raf); $('listen').textContent = '▶ Play from here'; const s = src; src = null; if (s) { s.onended = null; try { s.stop(); } catch (_) { /* ended */ } }
+    if (parts && parts.playing >= 0) { parts.mark(-1); paint(+$('pos').value); }
   }
-  function play(i) {
-    stop(); const p = parts.all[i]; if (!buf || !p) return;
-    const c = Q.AC(); c.resume(); const s = c.createBufferSource(); s.buffer = buf; s.connect(c.destination); const t0 = c.currentTime; s.start(0, p.start, p.end - p.start); src = s; parts.mark(i);
+  function playSpan(a, b, i) {
+    const c = Q.AC(); c.resume(); const s = c.createBufferSource(); s.buffer = buf; s.connect(c.destination); const t0 = c.currentTime; s.start(0, a, b - a); src = s; if (i >= 0) parts.mark(i);
     s.onended = () => { if (src === s) stop(); };
-    const tick = () => { if (src !== s) return; paint(Math.min(p.end, p.start + c.currentTime - t0)); raf = requestAnimationFrame(tick); }; tick();
+    const tick = () => { if (src !== s) return; const t = Math.min(b, a + c.currentTime - t0); showPos(t); paint(t); raf = requestAnimationFrame(tick); }; tick();
   }
+  function play(i) { stop(); const p = parts.all[i]; if (buf && p) playSpan(p.start, p.end, i); }
+  function listen() {
+    if (src) return stop();
+    if (!buf) return; const a = +$('pos').value >= buf.duration - 0.1 ? 0 : +$('pos').value; playSpan(a, buf.duration, -1); $('listen').textContent = '■ Stop';
+  }
+  $('listen').onclick = listen;
+  $('pos').oninput = () => { if (!buf) return; const t = +$('pos').value; stop(); showPos(t); paint(t); };
   $('wave').addEventListener('click', (e) => {
     if (!buf) return; const r = $('wave').getBoundingClientRect(), t = (e.clientX - r.left) / r.width * buf.duration, i = parts.all.findIndex((p) => t >= p.start && t < p.end);
     if (i >= 0) play(i);
@@ -46,7 +53,7 @@
   const make = (p, onP) => Q.encode(cut(p), buf.sampleRate, $('fmt').value, +$('kbps').value, onP);
   const nameOf = (n) => name + ' ' + P.tag(n, parts.all.length) + '.' + $('fmt').value;
   function working(on) {
-    busy = on; parts.lock(on); ['fmt', 'kbps', 'again'].forEach((id) => { $(id).disabled = on; }); $('cancel').classList.toggle('hidden', !on); $('busy').classList.toggle('hidden', !on); count();
+    busy = on; parts.lock(on); ['fmt', 'kbps', 'again', 'pos', 'listen'].forEach((id) => { $(id).disabled = on; }); $('cancel').classList.toggle('hidden', !on); $('busy').classList.toggle('hidden', !on); count();
     if (window.GVAwake) GVAwake.set('audio-split', on);
   }
   async function saveOne(i) {
@@ -73,5 +80,5 @@
   $('saveall').onclick = saveAll;
   $('cancel').onclick = () => { cancelled = true; say('Cancelling…'); };
   $('fmt').onchange = () => { $('kbpsbox').classList.toggle('hidden', $('fmt').value !== 'mp3'); };
-  if (/[?&]gvtest\b/.test(location.search)) window.__as = { open, saveAll, saveOne, parts, get buf() { return buf; } };
+  if (/[?&]gvtest\b/.test(location.search)) window.__as = { get playing() { return !!src; }, open, saveAll, saveOne, parts, get buf() { return buf; } };
 })();

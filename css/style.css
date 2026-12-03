@@ -74,6 +74,7 @@ canvas.wave { width: 100%; height: 180px; display: block; background: #07070f; b
 .markfield input { width: 84px; background: var(--bg); border: 1px solid var(--line); color: var(--text); padding: 8px 10px; border-radius: 10px; font: inherit; }
 /* audio and video splitter */
 .splitset { align-items: flex-end; margin-top: 12px; }
+.splithere { align-items: center; margin-top: 10px; }
 .splitlist { list-style: none; margin: 10px 0 0; padding: 0; max-height: 360px; overflow-y: auto; }
 .splitlist li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 2px; border-bottom: 1px solid var(--line); font-size: 13px; }
 .splitlist .pname { display: inline-flex; align-items: center; gap: 6px; min-width: 84px; min-height: 36px; font-weight: 600; }

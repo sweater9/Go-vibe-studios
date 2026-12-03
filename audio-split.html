@@ -40,6 +40,8 @@
     <input type="file" id="file" accept="audio/*,.m4a,.mp3,.wav,.aac,.ogg,.opus,.flac,.caf,.aif,.aiff,.3gp,.amr,video/mp4" hidden aria-label="Audio file to split">
     <div id="split" class="hidden">
       <canvas id="wave" width="1200" height="160" style="width:100%;height:120px;border-radius:10px;cursor:pointer" role="img" aria-label="Waveform with the cut lines. Click a part to hear it."></canvas>
+      <label class="ctl" style="min-width:0">Preview position<input type="range" id="pos" min="0" max="1" step="0.1" value="0"></label>
+      <div class="row"><button type="button" class="btn mini" id="listen">▶ Play from here</button><span class="status" id="postime"></span></div>
       <div id="parts"></div>
       <div class="row" style="align-items:flex-end;margin-top:12px">
         <label class="ctl" style="min-width:0">Format<select id="fmt"><option value="mp3">MP3</option><option value="wav">WAV</option></select></label>

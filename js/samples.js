@@ -1,7 +1,7 @@
 /* GoVibeMix — loop and sample maker. Builds drum, bass, chord and melody loops from the Studio instruments, renders them offline, and offers WAV, MIDI and Studio hand-off. */
 (() => {
   const $ = (id) => document.getElementById(id), T = window.GVTheory, Core = window.GVStudioCore;
-  let ctx = null, playing = null, cat = 'All', want = ''; const cache = new Map();
+  let ctx = null, playing = null, cat = 'All', want = '', turn = 0; const cache = new Map();
   const say = (t) => { $('status').textContent = t; };
   const getCtx = () => (ctx = ctx || new (window.AudioContext || window.webkitAudioContext)());
   /* iPhone: the silent switch mutes Web Audio, so play through an audio element instead; the context must be made and resumed inside the tap */
@@ -82,10 +82,10 @@
   }
 
   /* ---------- UI ---------- */
-  function stop() { if (playing) { try { playing.src.stop(); } catch (_) {} playing.src.disconnect(); playing.btn.textContent = 'Play'; playing.btn.setAttribute('aria-pressed', 'false'); playing = null; } }
+  function stop() { turn++; if (playing) { try { playing.src.stop(); } catch (_) {} playing.src.disconnect(); playing.btn.textContent = 'Play'; playing.btn.setAttribute('aria-pressed', 'false'); playing = null; } }
   async function play(item, btn) {
-    if (playing && playing.btn === btn) { stop(); return; } stop(); const p = params(); btn.disabled = true; btn.textContent = 'Making…'; const c0 = wake();
-    try { const r = await render(item, p), c = c0; await Promise.race([c.resume(), new Promise((ok) => setTimeout(ok, 1500))]); if (el) el.play().catch(() => {}); const s = c.createBufferSource(); s.buffer = r.buf; s.loop = true; s.connect(bus); s.start(); playing = { src: s, btn }; btn.textContent = 'Stop'; btn.setAttribute('aria-pressed', 'true'); say('Playing ' + item.name + ' at ' + p.bpm + ' BPM.'); }
+    if (playing && playing.btn === btn) { stop(); return; } stop(); const mine = turn, p = params(); btn.disabled = true; btn.textContent = 'Making…'; const c0 = wake();
+    try { const r = await render(item, p), c = c0; await Promise.race([c.resume(), new Promise((ok) => setTimeout(ok, 1500))]); if (mine !== turn) { btn.textContent = 'Play'; btn.disabled = false; return; } /* stopped or replaced while it was being made */ if (el) el.play().catch(() => {}); const s = c.createBufferSource(); s.buffer = r.buf; s.loop = true; s.connect(bus); s.start(); playing = { src: s, btn }; btn.textContent = 'Stop'; btn.setAttribute('aria-pressed', 'true'); say('Playing ' + item.name + ' at ' + p.bpm + ' BPM.'); }
     catch (e) { btn.textContent = 'Play'; say('Could not make this loop: ' + (e.message || e)); }
     btn.disabled = false;
   }
@@ -140,7 +140,15 @@
     $('status').textContent = 'Settings updated. Pick a loop and press Play.';
     return d;
   }
-  $('dform').onsubmit = (e) => { e.preventDefault(); applyDescribe($('desc').value); };
+  /* one tap: set the controls, then play the best match while still inside the tap so phones allow sound */
+  $('dform').onsubmit = (e) => {
+    e.preventDefault(); const d = applyDescribe($('desc').value); if (!d.found.length) return;
+    /* words about key or mood alone are heard on chords, not on drums */
+    const tonal = !d.cat && !d.style && (d.mood || d.root !== undefined || d.minor !== undefined);
+    const card = [...$('list').children].find((c) => !tonal || c.querySelector('h3').textContent.startsWith('Chords')); if (!card) return;
+    const btn = card.querySelector('button'); $('dnote').textContent = 'Set from your words: ' + d.found.join(', ') + '. Playing ' + card.querySelector('h3').textContent + '. Press Stop on it, or try another loop.';
+    card.scrollIntoView({ block: 'nearest' }); play(CATALOG.find((i) => i.name === card.querySelector('h3').textContent), btn);
+  };
   list();
   if (window.GVSession) GVSession.bind({ bpm: $('bpm'), root: $('root'), minor: { el: $('mode'), read: () => $('mode').value === 'minor', write: (m) => { $('mode').value = m ? 'minor' : 'major'; } } });
   window.addEventListener('pagehide', stop);
