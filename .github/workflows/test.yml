@@ -5,14 +5,12 @@ on:
 jobs:
   webkit:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 20
+    container:
+      image: mcr.microsoft.com/playwright/python:v1.55.0-noble
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - run: pip install playwright
-      - run: playwright install --with-deps webkit
+      - run: pip install playwright==1.55.0
       - run: python tests/webkit_audit.py
       - if: always()
         run: python tests/webkit_smoke.py --iphone
