@@ -113,11 +113,13 @@
     const m = t.match(/(\d{2,3}) ?bpm/) || t.match(/\bat (\d{2,3})\b/) || t.match(/\btempo (\d{2,3})\b/);
     if (m && +m[1] >= 60 && +m[1] <= 180) { out.bpm = +m[1]; out.found.push(m[1] + ' BPM'); }
     else if (!out.style) { if (has(/\bslow\b|\bcalm\b|\bsoft\b|\bgentle\b/)) { out.bpm = 75; out.found.push('slow'); } else if (has(/\bfast\b|\bhigh energy\b|\benergetic\b|\baggressive\b|\bworkout\b/)) { out.bpm = 140; out.found.push('fast'); } else if (has(/\bmedium\b|\bmid tempo\b/)) { out.bpm = 105; out.found.push('medium'); } }
-    const k = t.match(/(?:\bin |\bkey of |\bkey )(?:the key of )?([a-g]) ?(#|sharp|b|flat)?(?= |$)( ?(?:major|minor|maj|min))?/) || t.match(/\b([a-g]) ?(#|sharp|b|flat)? ?(major|minor|maj|min)\b/);
+    /* "in a chill style" or "in a minor key": that "a" is the word, not the key of A */
+    const art = / in a (?=(?:major|minor) (?:key|mode|scale) )| in a (?!(?:sharp|flat|major|minor|maj|min) |(?:at |with |for |and )|\d{2,3}\b|$)/.test(t);
+    const k = art ? null : t.match(/(?:\bin |\bkey of |\bkey )(?:the key of )?([a-g]) ?(#|sharp|b|flat)?(?= |$)( ?(?:major|minor|maj|min))?/) || t.match(/\b([a-g]) ?(#|sharp|b|flat)? ?(major|minor|maj|min)\b/);
     if (k) { let r = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 }[k[1]]; if (/#|sharp/.test(k[2] || '')) r += 1; else if (/b|flat/.test(k[2] || '')) r -= 1; out.root = (r + 12) % 12; out.found.push(T.NAMES[out.root]); const mm = (k[3] || '').trim(); if (mm) out.minor = /^min/.test(mm); }
+    if (out.minor === undefined && has(/\bminor\b/)) { out.minor = true; out.found.push('minor'); } else if (out.minor === undefined && has(/\bmajor\b/)) { out.minor = false; out.found.push('major'); }
     const MOODS = [[/\bdark\b|\bscary\b|\bmoody\b|\bnight/, true, 'dark'], [/\bepic\b|\bcinematic\b|\bheroic\b/, true, 'epic'], [/\bsad\b|\bmelanchol|\bemotional\b|\bnostalgi/, false, 'emotional'], [/\bjazz|\bsmooth\b/, false, 'jazz'], [/\brock\b/, false, 'rock'], [/\bhappy\b|\bbright\b|\bupbeat\b|\bpop\b|\bsunny\b|\bsummer\b/, false, 'pop'], [/\b50s\b|\boldies\b|\bdoo ?wop\b/, false, '50s']];
     for (const [re, minor, tag] of MOODS) if (has(re)) { out.mood = tag; if (out.minor === undefined) out.minor = tag === 'emotional' ? false : (tag === 'jazz' && out.style === 'Lofi' ? true : minor); out.found.push(tag); break; }
-    if (out.minor === undefined && has(/\bminor\b/)) { out.minor = true; out.found.push('minor'); } else if (out.minor === undefined && has(/\bmajor\b/)) { out.minor = false; out.found.push('major'); }
     if (out.style === 'Lofi' && !out.mood) out.mood = 'jazz';
     const bm = t.match(/\b(1|2|4|8) ?bars?\b/); if (bm) { out.bars = +bm[1]; out.found.push(bm[1] + (bm[1] === '1' ? ' bar' : ' bars')); }
     if (has(/\bdrums?\b|\bbeats?\b|\brhythm\b|\bgroove\b/) || (out.style && !has(/\bbass|chord|pad|melod|lead|tune/))) out.cat = 'Drums'; else if (has(/\bbass/)) out.cat = 'Bass'; else if (has(/\bchords?\b|\bpads?\b|\bkeys\b/)) out.cat = 'Chords'; else if (has(/\bmelod|\blead\b|\btune\b|\bhook\b/)) out.cat = 'Melody';

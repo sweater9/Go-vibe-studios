@@ -1738,6 +1738,8 @@ def test_keys_samples(browser, base):
     check("describe box picks bass loops, B flat major and 120 BPM", pg.input_value("#bpm") == "120" and pg.input_value("#root") == "10" and pg.input_value("#mode") == "major" and pg.locator(".loopcard").count() == 4, str(pg.locator(".loopcard").count()))
     pg.fill("#desc", "blah blah"); pg.press("#desc", "Enter")
     check("describe box explains when it recognises nothing and keeps settings", "did not recognise" in pg.inner_text("#dnote") and pg.input_value("#bpm") == "120")
+    words = pg.evaluate("['a beat in a chill style', 'something in a sad mood', 'in a 2 bar loop', 'chords in a minor key', 'sad chords minor', 'lofi in A minor', 'beat in A at 80 bpm', 'bass in a'].map((t) => { const d = __sm.describe(t); return [d.root === undefined ? null : d.root, d.minor === undefined ? null : d.minor]; })")
+    check("describe box tells the word a from the key of A and keeps a requested minor", words == [[None, None], [None, False], [None, None], [None, True], [None, True], [9, True], [9, None], [9, None]], str(words))
     pg.click("#cats button >> nth=0")
     pg.fill("#bpm", "100"); pg.select_option("#root", "0"); pg.select_option("#bars", "2")
     pg.get_by_role("button", name="Play House", exact=True).click(); pg.wait_for_function("() => __sm.playing", timeout=20000); check("loop plays", True)
