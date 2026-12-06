@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shorts maker — GoVibeMix</title>
+<meta name="description" content="Find the liveliest moments of a long video, fit one to a tall 9:16 frame, add a title and captions, and save a short clip. Free, private, nothing is uploaded.">
+<link rel="canonical" href="https://govibemix.com/shorts">
+<meta name="theme-color" content="#0b0b14">
+<link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="GoVibeMix">
+<meta property="og:title" content="Shorts maker — GoVibeMix">
+<meta property="og:description" content="Find the liveliest moments of a long video, fit one to a tall 9:16 frame, add a title and captions, and save a short clip. Free, private, nothing is uploaded.">
+<meta property="og:url" content="https://govibemix.com/shorts">
+<meta property="og:image" content="https://govibemix.com/icons/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="css/style.css">
+<script src="js/theme.js"></script>
+</head>
+<body data-tool="shorts">
+<a class="skip" href="#main">Skip to content</a>
+<nav class="nav" aria-label="Main">
+  <a class="brand" href="index.html"><img src="icons/favicon.svg" alt="" width="26" height="26">Go<span>Vibe</span>Mix</a>
+  <a class="link" href="studio.html">Studio</a>
+  <a class="link" href="editor.html">Audio Editor</a>
+  <a class="link" href="video.html">Video</a>
+  <a class="link" href="dj.html">DJ</a>
+  <a class="link" href="lessons.html">Learn</a>
+  <a class="link" href="index.html#tools">All tools</a>
+</nav>
+
+<main id="main" tabindex="-1" class="wrap">
+  <h1>Shorts maker</h1>
+  <p class="lead">Open a long video and the tool finds its liveliest moments, the loud, busy parts people tend to keep watching. Pick one, fit it to a tall 9:16 frame, add a title and captions, and save it as a short clip. It works on your device, so your video is never uploaded, and it does not listen for words, so you type captions or load a subtitle file.</p>
+  <div class="panel">
+    <div class="drop" id="drop" data-input="file" role="button" tabindex="0"><strong>Drop a video here</strong> or press to choose one<p class="status">MP4, MOV, WebM and others your browser can play.</p></div>
+    <input type="file" id="file" accept="video/*,.mp4,.m4v,.mov,.webm,.mkv" hidden aria-label="Video file">
+    <p class="status" id="info" role="status" aria-live="polite"></p>
+  </div>
+  <div id="work" class="hidden">
+    <div class="panel">
+      <h2>1. Find the moments</h2>
+      <div class="row" style="align-items:flex-end">
+        <label class="ctl">Clip length<select id="len" style="background:var(--bg);border:1px solid var(--line);color:var(--text);padding:9px;border-radius:10px"><option value="15">15 seconds</option><option value="30" selected>30 seconds</option><option value="45">45 seconds</option><option value="59">59 seconds</option></select></label>
+        <label class="row time"><input type="checkbox" id="motion"> Also look at movement (slower)</label>
+        <button class="btn primary" id="find">Find moments</button>
+      </div>
+      <ol id="cands" class="amlist" aria-label="Suggested moments"></ol>
+      <p class="status" id="fstat" role="status" aria-live="polite"></p>
+    </div>
+    <div class="vsplit">
+      <div class="panel">
+        <h2>2. Frame and captions</h2>
+        <label class="ctl">Clip starts at <output id="sout">0:00.00</output><input type="range" id="start" min="0" max="1000" value="0" aria-label="Clip start"></label>
+        <div class="row" style="align-items:flex-end">
+          <label class="ctl" style="min-width:0">Fit<select id="fit" style="background:var(--bg);border:1px solid var(--line);color:var(--text);padding:9px;border-radius:10px"><option value="fill">Fill the frame (crops the sides)</option><option value="blur">Whole picture, blurred background</option></select></label>
+          <label class="ctl" style="min-width:0">Size<select id="res" style="background:var(--bg);border:1px solid var(--line);color:var(--text);padding:9px;border-radius:10px"><option value="720">720 by 1280</option><option value="1080">1080 by 1920</option></select></label>
+        </div>
+        <label class="ctl" id="xwrap">Crop position <output id="xout">centre</output><input type="range" id="cx" min="0" max="100" value="50" aria-label="Which part of the picture to keep"></label>
+        <label class="ctl">Title (shown at the top)<input type="text" id="title" maxlength="80" placeholder="Optional"></label>
+        <label class="ctl">Captions: one per line, as time then text, for example <code>0:03 Here we go</code>. Times count from the start of the clip.<textarea id="caps" rows="5" style="background:var(--bg);border:1px solid var(--line);color:var(--text);padding:9px;border-radius:10px;width:100%" aria-label="Captions"></textarea></label>
+        <div class="row"><button class="btn" id="subfile-b">Load SRT or VTT file</button><input type="file" id="subfile" accept=".srt,.vtt,text/vtt,application/x-subrip,text/plain" hidden aria-label="Subtitle file"></div>
+      </div>
+      <div class="panel">
+        <h2>3. Preview and save</h2>
+        <canvas id="cv" width="360" height="640" role="img" aria-label="Preview of the short clip" style="width:100%;max-width:300px;height:auto;border-radius:10px;background:#000"></canvas>
+        <div class="row"><button class="btn" id="play">Play preview</button><button class="btn primary" id="save">Save clip</button></div>
+        <p class="status" id="status" role="status" aria-live="polite"></p>
+        <p class="status">Saving records the preview as it plays, so a 30 second clip takes about 30 seconds and this tab must stay open. The file is MP4 if your browser can record it, otherwise WebM.</p>
+      </div>
+    </div>
+  </div>
+  <div class="prose">
+    <h2>How moments are found</h2>
+    <ul>
+      <li>The sound is measured every half second. Each possible clip is scored on how loud it is and how much the loudness changes, so a laugh, a cheer, a drop or an excited speaker scores higher than a long quiet stretch.</li>
+      <li>With <b>Also look at movement</b> on, the picture is sampled every second as well, which finds action in videos with little sound. It is slower because the video has to be stepped through.</li>
+      <li>The suggestions never overlap, and you can move the start slider to adjust any of them. This finds good guesses, not guarantees: always watch the preview.</li>
+      <li>For longer exports and other shapes, use the <a href="video-split.html">Video splitter and resizer</a>.</li>
+    </ul>
+  </div>
+</main>
+<footer>GoVibeMix · <nav aria-label="Footer" class="fnav"><a href="about.html">About</a> · <a href="inside.html">What's inside</a> · <a href="faq.html">FAQ</a> · <a href="whatsnew.html">What's new</a> · <a href="blog.html">Blog</a> · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a> · <a href="contact.html">Contact</a></nav></footer>
+<script src="js/quick.js"></script>
+<script src="js/shorts.js"></script>
+<script src="js/pwa.js"></script>
+</body>
+</html>

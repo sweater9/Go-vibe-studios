@@ -13,7 +13,7 @@ from html.parser import HTMLParser
 from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PAGES = ["index", "tuner", "tomidi", "practice", "vocals", "synth", "reference", "repair", "rhythm", "editor", "video", "dj", "lessons", "learn-music", "convert", "bpm", "record", "studio", "master", "keys", "samples", "metronome", "looper", "chords", "visualizer", "cutter", "booster", "slowed", "pitch", "silence", "djedit", "whatsnew", "mono", "bleep", "open", "video-split", "audio-split", "check", "tags", "tone", "tempo", "earfix", "tapgrid", "video-to-audio", "audio", "about", "inside", "faq", "blog", "blog-beatmatching", "blog-camelot", "blog-record-mix", "blog-slowed-reverb", "blog-change-key", "blog-cut-mp3", "blog-tune-guitar", "blog-audio-to-midi", "blog-louder", "blog-clean-audio", "blog-vertical-video", "privacy", "terms", "contact"]
+PAGES = ["index", "tuner", "tomidi", "practice", "vocals", "synth", "reference", "repair", "rhythm", "editor", "video", "dj", "lessons", "learn-music", "convert", "bpm", "record", "studio", "master", "keys", "samples", "metronome", "looper", "chords", "visualizer", "cutter", "booster", "slowed", "pitch", "silence", "djedit", "whatsnew", "mono", "bleep", "open", "video-split", "audio-split", "check", "tags", "tone", "tempo", "earfix", "tapgrid", "shorts", "video-to-audio", "audio", "about", "inside", "faq", "blog", "blog-beatmatching", "blog-camelot", "blog-record-mix", "blog-slowed-reverb", "blog-change-key", "blog-cut-mp3", "blog-tune-guitar", "blog-audio-to-midi", "blog-louder", "blog-clean-audio", "blog-vertical-video", "privacy", "terms", "contact"]
 FAILS, PASSES = [], 0
 
 
@@ -1632,6 +1632,44 @@ def test_earfix(browser, base):
     check("ear trainer: a right answer is counted", pg.inner_text("#fbk").startswith("Yes") and pg.inner_text("#tally").startswith("This session: 1 of 2"), pg.inner_text("#tally"))
     pg.click("#play"); check("ear trainer: Stop stops the sound", pg.inner_text("#play") == "Play" and not pg.evaluate("() => __ear.playing"))
     check("ear trainer: no script errors", not errs, str(errs[:3]))
+    ctx.close()
+
+
+def test_shorts(browser, base):
+    print("shorts maker")
+    errs = []
+    ctx, pg = new_page(browser, errs, viewport={"width": 1000, "height": 1000})
+    pg.goto(base + "shorts.html?gvtest"); pg.wait_for_function("() => window.__sh", timeout=8000)
+    R = pg.evaluate("""() => { const S = __sh, e = Array(40).fill(0.05); for (let i = 10; i < 20; i++) e[i] = i % 2 ? 0.9 : 0.5; for (let i = 30; i < 36; i++) e[i] = 0.4;
+      const h = S.findHighlights(e, 0.5, 5, 3), none = S.findHighlights([], 0.5, 5, 3), short = S.findHighlights([0.2, 0.3], 0.5, 30, 3);
+      const srt = S.parseSub('1\\n00:00:01,000 --> 00:00:03,500\\nHello <i>there</i>\\n\\n2\\n00:01:02,000 --> 00:01:04,000\\nLine one\\nline two\\n'), vtt = S.parseSub('WEBVTT\\n\\n00:05.000 --> 00:07.000\\nHi');
+      return { h, none, short, srt, vtt, t: S.typedLines('0:02 First\\n5 Second\\nnot a caption', 20) }; }""")
+    h = R["h"]
+    check("shorts: the liveliest window is found first, windows never overlap", len(h) == 3 and 4.9 <= h[0]["start"] <= 5.6 and all(a["end"] <= b["start"] or b["end"] <= a["start"] for i, a in enumerate(h) for b in h[i + 1:]), str(h))
+    check("shorts: empty and very short input are handled", R["none"] == [] and len(R["short"]) == 1 and R["short"][0]["start"] == 0, str(R["short"]))
+    check("shorts: SRT and VTT captions are read", len(R["srt"]) == 2 and abs(R["srt"][0]["b"] - 3.5) < 1e-9 and R["srt"][0]["text"] == "Hello there" and R["srt"][1]["a"] == 62 and R["srt"][1]["text"] == "Line one line two" and R["vtt"][0]["a"] == 5, str((R["srt"], R["vtt"])))
+    check("shorts: typed captions last until the next one", R["t"] == [{"a": 2, "b": 5, "text": "First"}, {"a": 5, "b": 8, "text": "Second"}], str(R["t"]))
+    MK = """async () => { const c = document.createElement('canvas'); c.width = 320; c.height = 180; const g = c.getContext('2d'); const ac = new AudioContext(), dest = ac.createMediaStreamDestination();
+      const o = ac.createOscillator(), gn = ac.createGain(); o.frequency.value = 330; gn.gain.value = 0; o.connect(gn); gn.connect(dest); o.start();
+      const s = c.captureStream(30); dest.stream.getAudioTracks().forEach((t) => s.addTrack(t));
+      const rec = new MediaRecorder(s, { mimeType: 'video/webm;codecs=vp8,opus' }), ch = []; rec.ondataavailable = (e) => ch.push(e.data); const done = new Promise((r) => (rec.onstop = r)); rec.start(100); const t0 = performance.now();
+      await new Promise((res) => { (function f() { const t = (performance.now() - t0) / 1000; gn.gain.value = t > 3 && t < 5 ? 0.8 : 0.02; g.fillStyle = t > 3 && t < 5 ? '#e11' : '#116'; g.fillRect(0, 0, 320, 180); g.fillStyle = '#fff'; g.fillRect(40 + (t * 40) % 200, 60, 40, 40); if (t >= 7) res(); else requestAnimationFrame(f); })(); });
+      rec.stop(); await done; o.stop(); await __sh.open(new File([new Blob(ch, { type: 'video/webm' })], 'long.webm')); }"""
+    pg.evaluate(MK); pg.wait_for_selector("#work:not(.hidden)", timeout=10000)
+    check("shorts: the video opens and its length is found (even from a recording)", 5.5 < pg.evaluate("() => __sh.dur") < 8.5 and "long" in pg.inner_text("#info"), pg.inner_text("#info"))
+    pg.select_option("#len", "15"); pg.click("#find"); pg.wait_for_function("() => document.querySelectorAll('#cands li').length > 0 || document.getElementById('fstat').textContent.includes('shorter') || document.getElementById('fstat').textContent.includes('No sound')", timeout=15000)
+    check("shorts: a clip longer than the video gives one suggestion starting at 0, or says so", pg.locator("#cands li").count() <= 1, pg.inner_text("#fstat"))
+    pg.select_option("#len", "15"); pg.fill("#title", "My title"); pg.fill("#caps", "0:01 First caption\n0:03 Second")
+    check("shorts: captions follow the clip time", pg.evaluate("() => [__sh.capAt(0.5), __sh.capAt(1.5), __sh.capAt(3.5)]") == ["", "First caption", "Second"])
+    pg.select_option("#fit", "blur"); check("shorts: blurred background hides the crop slider", not pg.locator("#cx").is_visible()); pg.select_option("#fit", "fill")
+    check("shorts: the preview canvas is 9:16", pg.evaluate("() => { const c = document.getElementById('cv'); return Math.abs(c.width / c.height - 9 / 16) < 0.01; }"))
+    ok = pg.evaluate("() => { const c = document.getElementById('cv'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let s = 0; for (let i = 0; i < d.length; i += 400) s += d[i] + d[i + 1] + d[i + 2]; return s > 0; }")
+    check("shorts: the preview shows the picture", ok)
+    pg.select_option("#res", "720")
+    with pg.expect_download(timeout=40000) as dl:
+        pg.click("#save")
+    check("shorts: saving makes a named video file with sound and picture", dl.value.suggested_filename.startswith("long short.") and pg.evaluate("() => __sh.last.size") > 5000, dl.value.suggested_filename + str(pg.evaluate("() => __sh.last")))
+    check("shorts: no script errors", not errs, str(errs[:3]))
     ctx.close()
 
 
@@ -4972,7 +5010,7 @@ def test_awake(browser, base):
     ctx.close()
 
 
-TESTS = (test_pages, test_a11y, test_editor, test_dj, test_dj_extras, test_dj_four, test_stems, test_grid, test_controls, test_console, test_backup_history, test_tools, test_editor_dsp, test_denoise, test_record, test_studio, test_mixer, test_midi, test_sig_markers, test_studio_rec, test_tempo, test_earfix, test_tapgrid, test_master, test_keys_samples, test_desktop, test_learn, test_home, test_views, test_lessons, test_video, test_video_music, test_video_split, test_audio_split, test_video_pro, test_video_basics, test_video_more, test_spectrogram, test_metronome, test_looper, test_chords, test_visualizer, test_quicktools, test_pitchtools, test_utilities, test_audio, test_tags, test_videohub, test_workspace, test_session, test_tuner_midi, test_practice, test_vocals, test_synth, test_roll_plus, test_automation, test_autodj, test_transitions, test_automix_pro, test_keylock, test_mixmaker_pro, test_setrecord, test_preview, test_energy, test_mixpoints, test_djedit, test_libexport, test_setmap, test_demotracks, test_automix_view, test_demolink, test_toolsearch, test_share_link, test_favorites, test_flows, test_heropads, test_themes, test_reference, test_repair, test_rhythm, test_export_speed, test_djimport, test_mixmaker, test_batch, test_bleep, test_open_file, test_awake, test_offline)
+TESTS = (test_pages, test_a11y, test_editor, test_dj, test_dj_extras, test_dj_four, test_stems, test_grid, test_controls, test_console, test_backup_history, test_tools, test_editor_dsp, test_denoise, test_record, test_studio, test_mixer, test_midi, test_sig_markers, test_studio_rec, test_tempo, test_earfix, test_tapgrid, test_shorts, test_master, test_keys_samples, test_desktop, test_learn, test_home, test_views, test_lessons, test_video, test_video_music, test_video_split, test_audio_split, test_video_pro, test_video_basics, test_video_more, test_spectrogram, test_metronome, test_looper, test_chords, test_visualizer, test_quicktools, test_pitchtools, test_utilities, test_audio, test_tags, test_videohub, test_workspace, test_session, test_tuner_midi, test_practice, test_vocals, test_synth, test_roll_plus, test_automation, test_autodj, test_transitions, test_automix_pro, test_keylock, test_mixmaker_pro, test_setrecord, test_preview, test_energy, test_mixpoints, test_djedit, test_libexport, test_setmap, test_demotracks, test_automix_view, test_demolink, test_toolsearch, test_share_link, test_favorites, test_flows, test_heropads, test_themes, test_reference, test_repair, test_rhythm, test_export_speed, test_djimport, test_mixmaker, test_batch, test_bleep, test_open_file, test_awake, test_offline)
 
 
 def main():
