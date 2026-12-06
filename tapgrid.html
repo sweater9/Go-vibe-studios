@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Beat grid tapper — GoVibeMix</title>
+<meta name="description" content="Tap along to a track to find its tempo and where the first beat falls, check the grid with a click, and save beat times as CSV, JSON or Audacity labels. Free, private.">
+<link rel="canonical" href="https://govibemix.com/tapgrid">
+<meta name="theme-color" content="#0b0b14">
+<link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="GoVibeMix">
+<meta property="og:title" content="Beat grid tapper — GoVibeMix">
+<meta property="og:description" content="Tap along to a track to find its tempo and where the first beat falls, check the grid with a click, and save beat times as CSV, JSON or Audacity labels. Free, private.">
+<meta property="og:url" content="https://govibemix.com/tapgrid">
+<meta property="og:image" content="https://govibemix.com/icons/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="css/style.css">
+<script src="js/theme.js"></script>
+</head>
+<body data-tool="tapgrid">
+<a class="skip" href="#main">Skip to content</a>
+<nav class="nav" aria-label="Main">
+  <a class="brand" href="index.html"><img src="icons/favicon.svg" alt="" width="26" height="26">Go<span>Vibe</span>Mix</a>
+  <a class="link" href="studio.html">Studio</a>
+  <a class="link" href="editor.html">Audio Editor</a>
+  <a class="link" href="video.html">Video</a>
+  <a class="link" href="dj.html">DJ</a>
+  <a class="link" href="lessons.html">Learn</a>
+  <a class="link" href="index.html#tools">All tools</a>
+</nav>
+
+<main id="main" tabindex="-1" class="wrap">
+  <h1>Beat grid tapper</h1>
+  <p class="lead">Open a track, play it and tap along on the button or the T key. The tool works out the tempo and where the first beat falls, draws the grid over the waveform and can play a click on it so you can hear if it is right. Then save the beat times for your DJ software, editor or spreadsheet. Everything stays on your device.</p>
+  <div class="panel">
+    <div class="drop" id="drop" data-input="file" role="button" tabindex="0"><strong>Drop an audio file here</strong> or press to choose one<p class="status">MP3, WAV, OGG, M4A and more.</p></div>
+    <input type="file" id="file" accept="audio/*,.m4a,.mp3,.wav,.aac,.ogg,.opus,.flac,.caf,.aif,.aiff,.3gp,.amr,video/mp4" hidden aria-label="Choose a track">
+    <div id="work" class="hidden">
+      <p class="status" id="name"></p>
+      <canvas id="cv" width="1200" height="200" role="img" aria-label="Waveform of the track with the beat grid drawn over it" style="width:100%;height:auto;border-radius:10px;touch-action:pan-y"></canvas>
+      <label class="ctl" style="margin-top:8px">View position<input type="range" id="pos" min="0" max="1000" value="0" aria-label="Scroll the waveform"></label>
+      <div class="row" style="align-items:center">
+        <button class="btn primary" id="play">Play</button>
+        <button class="btn" id="back">Back 5 s</button>
+        <label class="ctl" style="min-width:120px">Speed<select id="rate" style="background:var(--bg);border:1px solid var(--line);color:var(--text);padding:9px;border-radius:10px"><option value="1">Normal</option><option value="0.75">75%</option><option value="0.5">50%</option></select></label>
+        <label class="row time"><input type="checkbox" id="clk"> Click on the grid</label>
+      </div>
+      <button class="btn" id="tap" style="width:100%;min-height:110px;font-size:1.3rem;margin-top:10px;touch-action:manipulation" aria-label="Tap here, or press T, on each beat while the track plays">Tap on the beat (or press T)</button>
+      <p class="status" id="live" role="status" aria-live="polite"></p>
+      <h2>Your grid</h2>
+      <table class="libtbl" aria-label="Grid result"><tbody id="tbl"></tbody></table>
+      <div class="row" style="align-items:flex-end">
+        <label class="ctl" style="min-width:110px">Tempo (BPM)<input type="number" id="bpm" min="20" max="400" step="0.01" inputmode="decimal"></label>
+        <label class="ctl" style="min-width:140px">First beat (seconds)<input type="number" id="off" min="0" step="0.001" inputmode="decimal"></label>
+        <label class="ctl" style="min-width:110px">Beats per bar<input type="number" id="bpb" min="1" max="12" value="4" inputmode="numeric"></label>
+        <label class="ctl" style="min-width:110px">Bar starts on beat<input type="number" id="down" min="1" max="12" value="1" inputmode="numeric"></label>
+      </div>
+      <div class="row">
+        <button class="btn" id="nm5">Earlier 5 ms</button><button class="btn" id="np5">Later 5 ms</button><button class="btn" id="half">Half tempo</button><button class="btn" id="dbl">Double tempo</button><button class="btn" id="clr">Clear taps</button>
+      </div>
+      <label class="ctl" style="max-width:340px">My taps arrive late by <output id="latout">0 ms</output><input type="range" id="lat" min="-100" max="250" step="1" value="0"></label>
+      <p class="status">Screens, keyboards and Bluetooth speakers add a small delay. If the grid sits a little after the beats, raise this. It moves every tap earlier by that amount.</p>
+      <h2>Save the beat times</h2>
+      <div class="row" style="align-items:flex-end">
+        <label class="ctl">Format<select id="fmt" style="background:var(--bg);border:1px solid var(--line);color:var(--text);padding:9px;border-radius:10px"><option value="csv">CSV (beat, seconds, bar, beat in bar)</option><option value="json">JSON</option><option value="labels">Audacity labels (text)</option></select></label>
+        <button class="btn primary" id="dl">Download</button><button class="btn" id="copy">Copy</button>
+      </div>
+      <p class="status" id="status" role="status" aria-live="polite"></p>
+    </div>
+  </div>
+  <div class="prose">
+    <h2>How it works</h2>
+    <ul>
+      <li>Your taps are times in the track. A straight line is fitted through them: its slope is the beat length and where it crosses the start is the first beat. A tap that skips a beat is still placed on the right beat.</li>
+      <li>Tap for at least 16 beats for a steady result. The table shows how far your taps strayed from the line. Under 15 ms is tight.</li>
+      <li>Slow the track to 75% or 50% if it is fast. The times you save are always in the real track.</li>
+      <li>Turn on <b>Click on the grid</b> and listen. If the clicks sit on the beats, the grid is right. If they drift, tap again for longer. A track made to a computer click has a perfectly even tempo, but a live band does not.</li>
+      <li>Set <b>Bar starts on beat</b> if the first beat of the bar is not the first beat you tapped.</li>
+    </ul>
+  </div>
+</main>
+<footer>GoVibeMix · <nav aria-label="Footer" class="fnav"><a href="about.html">About</a> · <a href="inside.html">What's inside</a> · <a href="faq.html">FAQ</a> · <a href="whatsnew.html">What's new</a> · <a href="blog.html">Blog</a> · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a> · <a href="contact.html">Contact</a></nav></footer>
+<script src="js/quick.js"></script>
+<script src="js/tapgrid.js"></script>
+<script src="js/pwa.js"></script>
+</body>
+</html>

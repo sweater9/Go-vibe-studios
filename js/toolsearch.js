@@ -9,7 +9,7 @@
     'vocals.html': 'singing takes comp', 'synth.html': 'synthesizer sound keyboard', 'cutter.html': 'trim split join merge cut', 'booster.html': 'louder volume bass normalize',
     'visualizer.html': 'video mp4 waveform spectrum', 'metronome.html': 'click tempo tap bpm beat', 'tuner.html': 'guitar ukulele pitch note', 'looper.html': 'overdub layers loop pedal',
     'chords.html': 'guitar ukulele fretboard circle of fifths', 'video.html': 'clip movie subtitles trim greenscreen screen record', 'editor.html': 'wav mp3 fade noise waveform trim',
-    'master.html': 'lufs loudness limiter streaming', 'reference.html': 'compare mix eq', 'repair.html': 'clicks hum clipping noise fix', 'rhythm.html': 'timing taps trainer',
+    'master.html': 'lufs loudness limiter streaming', 'reference.html': 'compare mix eq', 'repair.html': 'clicks hum clipping noise fix', 'rhythm.html': 'timing taps trainer', 'earfix.html': 'ear training eq frequency hear boost cut mixing', 'tapgrid.html': 'tap beat grid bpm downbeat markers csv audacity labels',
     'convert.html': 'mp3 wav format', 'tomidi.html': 'notes melody hum transcribe', 'dj.html': 'mix automix decks turntable crossfade transitions set', 'bpm.html': 'tempo key camelot detect',
     'lessons.html': 'learn dj beatmatching tutorial', 'learn-music.html': 'learn theory ear training production tutorial', 'djedit.html': 'extend radio edit loop',
     'silence.html': 'gaps quiet trim', 'mono.html': 'stereo channels mixdown', 'bleep.html': 'censor beep swear word cover mute podcast clean version', 'open.html': 'open with file choose which tool', 'video-split.html': 'split cut parts 60 seconds resize reels shorts tiktok instagram youtube vertical square crop aspect ratio', 'audio-split.html': 'split cut parts 60 seconds chunks segments', 'tone.html': 'sine square sweep frequency', 'tempo.html': 'bpm milliseconds ms delay time reverb lfo hz dotted triplet note length converter calculator', 'video-to-audio.html': 'extract mp3 wav sound from video', 'tags.html': 'id3 metadata title artist album genre cover art artwork picture mp3 library'
@@ -43,6 +43,8 @@
     [['test tone', 'frequency', 'sine wave', 'sine'], ['tone.html']],
     [['synth', 'synthesizer', 'keyboard', 'piano', 'play keys'], ['synth.html', 'keys.html']],
     [['rhythm', 'timing', 'on beat', 'keep time'], ['rhythm.html', 'metronome.html']],
+    [['ear training', 'train my ears', 'hear frequencies', 'eq practice', 'frequency'], ['earfix.html']],
+    [['beat grid', 'tap the beat', 'beat markers', 'beat times', 'downbeat', 'tap along'], ['tapgrid.html', 'bpm.html']],
     [['radio edit', 'extend', 'dj edit', 'longer version', 'shorter version'], ['djedit.html']],
     [['visualizer', 'visualiser', 'lyric video', 'waveform video', 'music video'], ['visualizer.html']],
     [['compare', 'reference', 'like another song', 'match another'], ['reference.html']],

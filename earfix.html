@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Frequency ear trainer — GoVibeMix</title>
+<meta name="description" content="Train your ears to hear which part of the sound is boosted or cut: bass, low mids, mids, presence or air. Use a built in loop, noise or your own track. Free, private.">
+<link rel="canonical" href="https://govibemix.com/earfix">
+<meta name="theme-color" content="#0b0b14">
+<link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="GoVibeMix">
+<meta property="og:title" content="Frequency ear trainer — GoVibeMix">
+<meta property="og:description" content="Train your ears to hear which part of the sound is boosted or cut: bass, low mids, mids, presence or air. Use a built in loop, noise or your own track. Free, private.">
+<meta property="og:url" content="https://govibemix.com/earfix">
+<meta property="og:image" content="https://govibemix.com/icons/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="css/style.css">
+<script src="js/theme.js"></script>
+</head>
+<body data-tool="earfix">
+<a class="skip" href="#main">Skip to content</a>
+<nav class="nav" aria-label="Main">
+  <a class="brand" href="index.html"><img src="icons/favicon.svg" alt="" width="26" height="26">Go<span>Vibe</span>Mix</a>
+  <a class="link" href="studio.html">Studio</a>
+  <a class="link" href="editor.html">Audio Editor</a>
+  <a class="link" href="video.html">Video</a>
+  <a class="link" href="dj.html">DJ</a>
+  <a class="link" href="lessons.html">Learn</a>
+  <a class="link" href="index.html#tools">All tools</a>
+</nav>
+
+<main  id="main" tabindex="-1" class="wrap">
+  <h1>Frequency ear trainer</h1>
+  <p class="lead">Learn to hear what an EQ does. A sound plays with one band of frequencies pushed up or pulled down, and you say which band it was. Switching between the flat and changed sound is how mixing engineers train their ears. It is practice, not a game: no levels, no streaks. Everything stays on your device.</p>
+  <div class="panel">
+    <div class="row" style="align-items:flex-end">
+      <label class="ctl">Sound<select id="src" style="background:var(--bg);border:1px solid var(--line);color:var(--text);padding:9px;border-radius:10px"><option value="loop">Built in loop</option><option value="pink">Pink noise</option><option value="file" id="srcfile" disabled>Your own track</option></select></label>
+      <label class="ctl">Change<select id="mode" style="background:var(--bg);border:1px solid var(--line);color:var(--text);padding:9px;border-radius:10px"><option value="boost">Boost one band</option><option value="cut">Cut one band</option><option value="either">Boost or cut</option></select></label>
+      <label class="ctl">Size<select id="amt" style="background:var(--bg);border:1px solid var(--line);color:var(--text);padding:9px;border-radius:10px"><option value="12">Big (12 dB)</option><option value="8" selected>Medium (8 dB)</option><option value="5">Small (5 dB)</option><option value="3">Tiny (3 dB)</option></select></label>
+      <label class="ctl">Bands<select id="nb" style="background:var(--bg);border:1px solid var(--line);color:var(--text);padding:9px;border-radius:10px"><option value="3">3 bands</option><option value="5">5 bands</option><option value="7" selected>7 bands</option></select></label>
+    </div>
+    <div class="drop" id="drop" data-input="file" role="button" tabindex="0"><strong>Use your own track</strong> (optional): drop a file or press to choose<p class="status">It is decoded on this device and never uploaded.</p></div>
+    <input type="file" id="file" accept="audio/*,.m4a,.mp3,.wav,.aac,.ogg,.opus,.flac,.caf,.aif,.aiff,.3gp,.amr,video/mp4" hidden aria-label="Choose your own track">
+    <div class="row" style="align-items:center;margin-top:10px">
+      <button class="btn primary" id="play">Play</button>
+      <button class="btn" id="next">New question</button>
+      <button class="btn" id="ab" aria-pressed="false" disabled>Hearing: the changed sound</button>
+    </div>
+    <p class="status" id="q" role="status" aria-live="polite">Press Play, then New question.</p>
+    <h2 id="hans">Which band was changed?</h2>
+    <div class="row" id="answers" role="group" aria-labelledby="hans"></div>
+    <p class="status" id="fbk" role="status" aria-live="polite"></p>
+    <p class="status" id="tally"></p>
+  </div>
+  <div class="prose">
+    <h2>How to use it</h2>
+    <ul>
+      <li>Press <b>Play</b>, then <b>New question</b>. Use <b>Hearing</b> to flip between the plain sound and the changed one. Listen for what moved: a boomy or thin low end, a boxy or hollow middle, a harsh or dull top.</li>
+      <li>Pick the band you think it was. You are told if you were right, and the answer buttons then play each band so you can hear every one for comparison.</li>
+      <li>Start with Big changes and 3 bands. Move to Small changes and 7 bands as it gets easy. Real mixing moves are often only 2 to 4 dB.</li>
+      <li>Try your own track. Music you know well is the best teacher.</li>
+    </ul>
+    <h2>What the bands sound like</h2>
+    <ul>
+      <li><b>Bass, 100 Hz:</b> weight and thump of kick and bass. Too much is boomy, too little is thin.</li>
+      <li><b>Low mids, 250 Hz:</b> warmth. Too much is muddy.</li>
+      <li><b>Mids, 500 Hz:</b> body. Too much sounds boxy, like a cardboard tube.</li>
+      <li><b>Upper mids, 1 kHz and 2 kHz:</b> where voices and snares live. Too much sounds honky or harsh.</li>
+      <li><b>Presence, 4 kHz:</b> clarity and bite. Too much is sharp, too little is veiled.</li>
+      <li><b>Air, 8 kHz:</b> sparkle and shimmer. Too much is hissy.</li>
+    </ul>
+    <p class="status">Keep the volume moderate. A boost is limited so it cannot get dangerously loud, but headphones are best.</p>
+  </div>
+</main>
+<footer>GoVibeMix · <nav aria-label="Footer" class="fnav"><a href="about.html">About</a> · <a href="inside.html">What's inside</a> · <a href="faq.html">FAQ</a> · <a href="whatsnew.html">What's new</a> · <a href="blog.html">Blog</a> · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a> · <a href="contact.html">Contact</a></nav></footer>
+<script src="js/quick.js"></script>
+<script src="js/earfix.js"></script>
+<script src="js/pwa.js"></script>
+</body>
+</html>

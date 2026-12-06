@@ -13,7 +13,7 @@ from html.parser import HTMLParser
 from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PAGES = ["index", "tuner", "tomidi", "practice", "vocals", "synth", "reference", "repair", "rhythm", "editor", "video", "dj", "lessons", "learn-music", "convert", "bpm", "record", "studio", "master", "keys", "samples", "metronome", "looper", "chords", "visualizer", "cutter", "booster", "slowed", "pitch", "silence", "djedit", "whatsnew", "mono", "bleep", "open", "video-split", "audio-split", "check", "tags", "tone", "tempo", "video-to-audio", "audio", "about", "inside", "faq", "blog", "blog-beatmatching", "blog-camelot", "blog-record-mix", "blog-slowed-reverb", "blog-change-key", "blog-cut-mp3", "blog-tune-guitar", "blog-audio-to-midi", "blog-louder", "blog-clean-audio", "blog-vertical-video", "privacy", "terms", "contact"]
+PAGES = ["index", "tuner", "tomidi", "practice", "vocals", "synth", "reference", "repair", "rhythm", "editor", "video", "dj", "lessons", "learn-music", "convert", "bpm", "record", "studio", "master", "keys", "samples", "metronome", "looper", "chords", "visualizer", "cutter", "booster", "slowed", "pitch", "silence", "djedit", "whatsnew", "mono", "bleep", "open", "video-split", "audio-split", "check", "tags", "tone", "tempo", "earfix", "tapgrid", "video-to-audio", "audio", "about", "inside", "faq", "blog", "blog-beatmatching", "blog-camelot", "blog-record-mix", "blog-slowed-reverb", "blog-change-key", "blog-cut-mp3", "blog-tune-guitar", "blog-audio-to-midi", "blog-louder", "blog-clean-audio", "blog-vertical-video", "privacy", "terms", "contact"]
 FAILS, PASSES = [], 0
 
 
@@ -1604,6 +1604,80 @@ def test_studio_rec(browser, base):
         v = p3.evaluate("axe.run(document,{runOnly:['wcag2a','wcag2aa','wcag21a','wcag21aa','best-practice']}).then(r=>r.violations.map(v=>v.id+' x'+v.nodes.length+' '+v.nodes[0].target.join(' ')))")
         check("studio with the recording panel open and arm buttons: no axe violations", not v, str(v))
     ctx3.close(); b2.close()
+
+
+def test_earfix(browser, base):
+    print("frequency ear trainer")
+    errs = []
+    ctx, pg = new_page(browser, errs)
+    pg.goto(base + "earfix.html?gvtest"); pg.wait_for_function("() => window.__ear", timeout=8000)
+    check("ear trainer: 7 answer buttons, all disabled before a question", pg.locator("#answers button").count() == 7 and pg.locator("#answers button:enabled").count() == 0)
+    pg.select_option("#nb", "3"); check("ear trainer: 3 bands gives 3 buttons", pg.locator("#answers button").count() == 3)
+    P = pg.evaluate("""() => { const E = __ear; const o = { nb: 5, mode: 'boost', amt: 8 }; const a = E.pick(o, () => 0), b = E.pick(o, () => 0.999), c = E.pick({ ...o, mode: 'cut' }, () => 0.3), d = E.pick({ ...o, mode: 'either' }, () => 0.2), e = E.pick({ ...o, mode: 'either' }, () => 0.9);
+      const loop = E.makeLoop(44100), pink = E.makePink(8000); let pk = 0, ok = true; for (const v of loop) { pk = Math.max(pk, Math.abs(v)); if (!isFinite(v)) ok = false; }
+      return { a, b, c, d, e, n: loop.length, pk, ok, pn: pink.length, sets: [3, 5, 7].map((n) => E.bandsFor(n).length) }; }""")
+    check("ear trainer: questions use the chosen bands and direction", P["a"]["db"] == 8 and P["c"]["db"] == -8 and abs(P["d"]["db"]) == 8 and P["d"]["db"] != P["e"]["db"] and P["sets"] == [3, 5, 7], str(P))
+    check("ear trainer: the loop is 4 bars at 90 BPM, finite and not too loud", P["ok"] and abs(P["n"] - 470400) < 100 and 0.3 < P["pk"] <= 0.51, str(P["pk"]))
+    pg.select_option("#nb", "7"); pg.click("#next"); pg.wait_for_function("() => __ear.cur && __ear.playing", timeout=5000)
+    check("ear trainer: a question starts playback and enables the answers", pg.locator("#answers button:enabled").count() == 7 and pg.locator("#ab").is_enabled())
+    pg.evaluate("() => { __ear.cur = { band: 2, db: 8 }; __ear.setEq(2, 8); }"); pg.wait_for_timeout(300)
+    check("ear trainer: the filter is set to the chosen band and boost", pg.evaluate("() => Math.abs(__ear.filt.frequency.value - 500) < 5 && Math.abs(__ear.filt.gain.value - 8) < 0.3"))
+    pg.click("#ab"); pg.wait_for_timeout(400)
+    check("ear trainer: Hearing switches to the plain sound (no gain)", "plain" in pg.inner_text("#ab") and pg.evaluate("() => Math.abs(__ear.filt.gain.value) < 0.3"))
+    pg.click("#answers button[data-band='0']")
+    check("ear trainer: a wrong answer says so and names the right band", "Not quite" in pg.inner_text("#fbk") and "Mids" in pg.inner_text("#fbk") and pg.inner_text("#tally").startswith("This session: 0 of 1"), pg.inner_text("#fbk"))
+    pg.click("#answers button[data-band='3']"); pg.wait_for_timeout(300)
+    check("ear trainer: after answering, buttons play each band", "Playing Upper mids" in pg.inner_text("#fbk") and pg.evaluate("() => Math.abs(__ear.filt.frequency.value - 1000) < 5") and pg.evaluate("() => __ear.tally[1]") == 1)
+    pg.click("#next"); pg.evaluate("() => { __ear.cur = { band: 4, db: -5 }; }"); pg.click("#answers button[data-band='4']")
+    check("ear trainer: a right answer is counted", pg.inner_text("#fbk").startswith("Yes") and pg.inner_text("#tally").startswith("This session: 1 of 2"), pg.inner_text("#tally"))
+    pg.click("#play"); check("ear trainer: Stop stops the sound", pg.inner_text("#play") == "Play" and not pg.evaluate("() => __ear.playing"))
+    check("ear trainer: no script errors", not errs, str(errs[:3]))
+    ctx.close()
+
+
+def test_tapgrid(browser, base):
+    print("beat grid tapper")
+    errs = []
+    ctx, pg = new_page(browser, errs)
+    pg.goto(base + "tapgrid.html?gvtest"); pg.wait_for_function("() => window.__tg", timeout=8000)
+    R = pg.evaluate("""() => { const T = __tg; let seed = 5; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 - 0.5; };
+      const mk = (bpm, off, n, jit, skip) => Array.from({ length: n }, (_, i) => i).filter((i) => !(skip || []).includes(i)).map((i) => off + i * 60 / bpm + jit * rnd());
+      const a = T.fit(mk(120, 0.31, 24, 0.012)), b = T.fit(mk(87.5, 1.9, 20, 0.01, [3, 4, 11])), c = T.fit(mk(140, 0.1, 30, 0)), one = T.fit([1]), same = T.fit([1, 1.01, 1.02]);
+      const g = { bpm: 120, first: 0.25 }, bt = T.beats(g, 3, 4, 1), bt2 = T.beats(g, 3, 4, 3);
+      return { a, b, c, one, same, nb: bt.length, b0: bt[0], b4: bt[4], b5: bt[5], d0: bt2[0], d2: bt2[2], d3: bt2[3], d5: bt2[5], csv: T.text.csv(bt.slice(0, 2)), lab: T.text.labels(bt.slice(0, 2)), json: JSON.parse(T.text.json(bt.slice(0, 2), g, 4, 1)) }; }""")
+    a, b, c = R["a"], R["b"], R["c"]
+    check("tap fit: 120 BPM with 12 ms of wobble is found within 0.3 BPM and 10 ms", abs(a["bpm"] - 120) < 0.3 and abs(a["first"] - 0.31) < 0.01 and a["sd"] < 12, str(a))
+    check("tap fit: skipped beats are placed on the right beat (87.5 BPM)", abs(b["bpm"] - 87.5) < 0.3 and b["distinct"] == 17, str(b))
+    check("tap fit: perfectly even taps give an exact tempo and zero spread", abs(c["bpm"] - 140) < 0.001 and c["sd"] < 0.01 and abs(c["first"] - 0.1) < 0.001, str(c))
+    check("tap fit: too few taps give no grid", R["one"] is None and R["same"] is None, str((R["one"], R["same"])))
+    check("beats: first beat, bar numbers and beat in bar", R["nb"] == 6 and abs(R["b0"]["t"] - 0.25) < 1e-9 and R["b0"]["bar"] == 1 and R["b0"]["inBar"] == 1 and R["b4"]["bar"] == 2 and R["b4"]["inBar"] == 1 and R["b5"]["inBar"] == 2, str(R["b4"]))
+    check("beats: bar can start on another beat", R["d0"]["inBar"] == 3 and R["d0"]["bar"] == 0 and R["d2"]["inBar"] == 1 and R["d2"]["bar"] == 1 and R["d3"]["inBar"] == 2, str((R["d0"], R["d2"])))
+    check("export: CSV, Audacity labels and JSON", R["csv"].startswith("beat,seconds,bar,beat in bar\n1,0.2500,1,1\n2,0.7500,1,2") and R["lab"].split("\n")[0] == "0.250000\t0.250000\t1" and R["lab"].split("\n")[1].endswith("1.2") and R["json"]["bpm"] == 120 and R["json"]["beats"] == [0.25, 0.75], R["csv"] + R["lab"])
+    # real run: a 120 BPM click track made on the page, opened through the file box, tapped by the hook
+    pg.evaluate("""async () => { const r = 22050, n = r * 12, d = new Int16Array(n); for (let b = 0; b < 24; b++) { const s = Math.round((0.3 + b * 0.5) * r); for (let i = 0; i < 400 && s + i < n; i++) d[s + i] = Math.round(Math.sin(i / 3) * 20000 * (1 - i / 400)); }
+      const h = new DataView(new ArrayBuffer(44)), w = (o, t) => { for (let i = 0; i < t.length; i++) h.setUint8(o + i, t.charCodeAt(i)); }; w(0, 'RIFF'); h.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); h.setUint32(16, 16, true); h.setUint16(20, 1, true); h.setUint16(22, 1, true); h.setUint32(24, r, true); h.setUint32(28, r * 2, true); h.setUint16(32, 2, true); h.setUint16(34, 16, true); w(36, 'data'); h.setUint32(40, n * 2, true);
+      await __tg.open(new File([h.buffer, d.buffer], 'click120.wav', { type: 'audio/wav' })); }""")
+    pg.wait_for_selector("#work:not(.hidden)", timeout=8000)
+    check("tap: the track opens and shows its name", "click120" in pg.inner_text("#name"))
+    pg.click("#tap"); check("tap: tapping while stopped asks for Play first", "Play first" in pg.inner_text("#live") and pg.evaluate("() => __tg.taps.length") == 0)
+    pg.evaluate("() => { for (let i = 0; i < 16; i++) __tg.addTap(0.3 + i * 0.5 + 0.004); }")
+    check("tap: sixteen taps give 120 BPM and a first beat near 0.304 s", abs(float(pg.input_value("#bpm")) - 120) < 0.1 and abs(float(pg.input_value("#off")) - 0.304) < 0.01, pg.input_value("#bpm") + " " + pg.input_value("#off"))
+    check("tap: the table reports tempo, first beat and steadiness", all(k in pg.inner_text("#tbl") for k in ["Tempo", "First beat", "Steadiness", "Beats in the track"]))
+    pg.fill("#lat", "4"); pg.evaluate("() => document.getElementById('lat').dispatchEvent(new Event('input'))")
+    check("tap: the delay slider moves the first beat earlier", abs(float(pg.input_value("#off")) - 0.3) < 0.003, pg.input_value("#off"))
+    pg.click("#nm5"); check("tap: Earlier 5 ms nudges the first beat", abs(float(pg.input_value("#off")) - 0.295) < 0.002, pg.input_value("#off"))
+    pg.click("#dbl"); check("tap: Double tempo gives 240 BPM", abs(float(pg.input_value("#bpm")) - 240) < 0.2); pg.click("#half")
+    pg.click("#play"); pg.wait_for_function("() => __tg.playing", timeout=4000); pg.check("#clk"); pg.wait_for_timeout(700)
+    check("tap: playing moves the playhead and Pause stops it", pg.evaluate("() => __tg.pos()") > 0.3); pg.click("#play"); check("tap: Pause works", pg.inner_text("#play") == "Play")
+    pg.select_option("#fmt", "csv"); out = pg.evaluate("() => __tg.out()")
+    check("tap: the CSV has one line per beat in the track", out.startswith("beat,seconds") and len(out.strip().split("\n")) == 25, str(len(out.split("\n"))))
+    with pg.expect_download() as dl:
+        pg.click("#dl")
+    check("tap: Download saves a file named for the track", dl.value.suggested_filename == "click120 beats.csv", dl.value.suggested_filename)
+    pg.click("#clr"); check("tap: Clear taps removes the grid", pg.evaluate("() => __tg.taps.length") == 0 and pg.inner_text("#tbl") == "")
+    pg.click("#dl"); check("tap: saving with no grid explains what to do", "Tap a few beats" in pg.inner_text("#status"))
+    check("tap: no script errors", not errs, str(errs[:3]))
+    ctx.close()
 
 
 def test_tempo(browser, base):
@@ -4898,7 +4972,7 @@ def test_awake(browser, base):
     ctx.close()
 
 
-TESTS = (test_pages, test_a11y, test_editor, test_dj, test_dj_extras, test_dj_four, test_stems, test_grid, test_controls, test_console, test_backup_history, test_tools, test_editor_dsp, test_denoise, test_record, test_studio, test_mixer, test_midi, test_sig_markers, test_studio_rec, test_tempo, test_master, test_keys_samples, test_desktop, test_learn, test_home, test_views, test_lessons, test_video, test_video_music, test_video_split, test_audio_split, test_video_pro, test_video_basics, test_video_more, test_spectrogram, test_metronome, test_looper, test_chords, test_visualizer, test_quicktools, test_pitchtools, test_utilities, test_audio, test_tags, test_videohub, test_workspace, test_session, test_tuner_midi, test_practice, test_vocals, test_synth, test_roll_plus, test_automation, test_autodj, test_transitions, test_automix_pro, test_keylock, test_mixmaker_pro, test_setrecord, test_preview, test_energy, test_mixpoints, test_djedit, test_libexport, test_setmap, test_demotracks, test_automix_view, test_demolink, test_toolsearch, test_share_link, test_favorites, test_flows, test_heropads, test_themes, test_reference, test_repair, test_rhythm, test_export_speed, test_djimport, test_mixmaker, test_batch, test_bleep, test_open_file, test_awake, test_offline)
+TESTS = (test_pages, test_a11y, test_editor, test_dj, test_dj_extras, test_dj_four, test_stems, test_grid, test_controls, test_console, test_backup_history, test_tools, test_editor_dsp, test_denoise, test_record, test_studio, test_mixer, test_midi, test_sig_markers, test_studio_rec, test_tempo, test_earfix, test_tapgrid, test_master, test_keys_samples, test_desktop, test_learn, test_home, test_views, test_lessons, test_video, test_video_music, test_video_split, test_audio_split, test_video_pro, test_video_basics, test_video_more, test_spectrogram, test_metronome, test_looper, test_chords, test_visualizer, test_quicktools, test_pitchtools, test_utilities, test_audio, test_tags, test_videohub, test_workspace, test_session, test_tuner_midi, test_practice, test_vocals, test_synth, test_roll_plus, test_automation, test_autodj, test_transitions, test_automix_pro, test_keylock, test_mixmaker_pro, test_setrecord, test_preview, test_energy, test_mixpoints, test_djedit, test_libexport, test_setmap, test_demotracks, test_automix_view, test_demolink, test_toolsearch, test_share_link, test_favorites, test_flows, test_heropads, test_themes, test_reference, test_repair, test_rhythm, test_export_speed, test_djimport, test_mixmaker, test_batch, test_bleep, test_open_file, test_awake, test_offline)
 
 
 def main():
