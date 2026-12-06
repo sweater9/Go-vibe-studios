@@ -64,6 +64,7 @@
     <section>
       <div class="panel" style="margin-top:0">
         <canvas id="cv" width="1280" height="720" role="img" aria-label="Video preview"></canvas>
+        <p class="status" id="pfnote" role="status" aria-live="polite"></p>
         <input type="range" id="scrub" aria-label="Seek position" min="0" max="1000" value="0" style="margin-top:10px" disabled>
         <div class="row" style="margin-top:6px; justify-content:space-between">
           <div class="row">
@@ -79,6 +80,19 @@
               <option value="4:5">4:5 (Instagram tall)</option>
             </select>
           </label>
+          <label class="ctl" style="min-width:0">
+            <select id="platform" class="sel" aria-label="Platform">
+              <option value="">Platform: any</option>
+              <option value="youtube">YouTube video (16:9)</option>
+              <option value="shorts">YouTube Shorts (9:16)</option>
+              <option value="tiktok">TikTok (9:16)</option>
+              <option value="reel">Instagram Reel (9:16)</option>
+              <option value="story">Instagram or Facebook Story (9:16)</option>
+              <option value="igpost">Instagram post (4:5)</option>
+              <option value="igsquare">Instagram square post (1:1)</option>
+            </select>
+          </label>
+          <label class="row time"><input type="checkbox" id="guide"> Safe zone guide</label>
         </div>
       </div>
 

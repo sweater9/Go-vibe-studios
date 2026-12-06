@@ -279,6 +279,7 @@
     overlays.forEach((o) => { if (tl >= o.start && tl <= o.end) drawOverlay(o); });
     drawings.forEach((d) => { if (tl >= d.start - 0.001 && tl <= d.end) drawStroke(d); });
     texts.forEach((t) => { if (tl >= t.start && tl <= t.end) drawText(t); });
+    if ($('guide').checked && !exporting) drawGuide();
   }
 
   /* ---------- music ducking: the music dips while the video's own sound is present ---------- */
@@ -556,7 +557,27 @@
     texts.push({ text, start, end, pos: $('tpos').value, size: clamp(+$('tsize').value || 64, 16, 300), color: $('tcolor').value, font: $('tfont').value, style: $('tstyle').value, anim: $('tanim').value, alen: clamp(+$('talen').value || 0.5, 0.1, 3) });
     $('ttext').value = ''; refresh();
   };
-  $('aspect').onchange = () => { aspect = $('aspect').value; };
+  /* platform presets: pick an app and the shape follows. The guide shades the parts of the frame the apps usually cover with their own
+     buttons and captions (an approximation: each app changes its layout, so check the app itself). It is drawn on the preview only, never in the saved video. */
+  const PLATFORMS = {
+    youtube: { aspect: '16:9', zone: { t: 0.05, b: 0.05, l: 0.05, r: 0.05 }, note: 'YouTube video: 16:9. Keep titles inside the dashed line so they are not cut off on TVs and small screens.' },
+    shorts: { aspect: '9:16', zone: { t: 0.1, b: 0.22, l: 0.05, r: 0.14 }, note: 'YouTube Shorts: 9:16. The title, buttons and description cover the bottom and right edge, so keep titles inside the dashed line.' },
+    tiktok: { aspect: '9:16', zone: { t: 0.1, b: 0.25, l: 0.05, r: 0.15 }, note: 'TikTok: 9:16. The caption and buttons cover the bottom and right edge, so keep titles inside the dashed line.' },
+    reel: { aspect: '9:16', zone: { t: 0.1, b: 0.22, l: 0.05, r: 0.14 }, note: 'Instagram Reel: 9:16. The caption and buttons cover the bottom and right edge, so keep titles inside the dashed line.' },
+    story: { aspect: '9:16', zone: { t: 0.14, b: 0.12, l: 0.05, r: 0.05 }, note: 'Story: 9:16. The profile bar covers the top and the reply bar the bottom, so keep titles inside the dashed line.' },
+    igpost: { aspect: '4:5', zone: { t: 0.05, b: 0.05, l: 0.05, r: 0.05 }, note: 'Instagram post: 4:5, the tallest shape the feed shows in full. The grid shows only the middle, so keep the key part central.' },
+    igsquare: { aspect: '1:1', zone: { t: 0.05, b: 0.05, l: 0.05, r: 0.05 }, note: 'Instagram square post: 1:1. Keep titles inside the dashed line.' }
+  };
+  const note = () => { const p = PLATFORMS[$('platform').value]; $('pfnote').textContent = p ? p.note + ' The guide is a guess, so check the app too.' : ''; };
+  $('aspect').onchange = () => { aspect = $('aspect').value; const p = PLATFORMS[$('platform').value]; if (p && p.aspect !== aspect) $('platform').value = ''; note(); draw(); };
+  $('platform').onchange = () => { const p = PLATFORMS[$('platform').value]; if (p) { aspect = p.aspect; $('aspect').value = p.aspect; } note(); draw(); };
+  function drawGuide() {
+    const p = PLATFORMS[$('platform').value], z = p ? p.zone : { t: 0.05, b: 0.05, l: 0.05, r: 0.05 }, [W, H] = dims();
+    const x0 = W * z.l, x1 = W * (1 - z.r), y0 = H * z.t, y1 = H * (1 - z.b);
+    g.save(); g.globalAlpha = 1; g.fillStyle = 'rgba(244,63,94,0.28)'; g.fillRect(0, 0, W, y0); g.fillRect(0, y1, W, H - y1); g.fillRect(0, y0, x0, y1 - y0); g.fillRect(x1, y0, W - x1, y1 - y0);
+    g.strokeStyle = '#fff'; g.lineWidth = Math.max(2, W / 360); g.setLineDash([W / 40, W / 60]); g.strokeRect(x0, y0, x1 - x0, y1 - y0); g.restore();
+  }
+  $('guide').onchange = () => draw();
   const stamp = (s) => { s = Math.max(0, s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), sec = Math.floor(s % 60), ms = Math.round((s - Math.floor(s)) * 1000); const p = (n, w) => String(n).padStart(w, '0'); return p(h, 2) + ':' + p(m, 2) + ':' + p(sec >= 60 ? 59 : sec, 2) + ',' + p(ms >= 1000 ? 999 : ms, 3); };
   function parseSubs(text) {
     const out = [], re = /(?:(\d+):)?(\d{1,2}):(\d{2})[.,](\d{1,3})\s*-->\s*(?:(\d+):)?(\d{1,2}):(\d{2})[.,](\d{1,3})/;

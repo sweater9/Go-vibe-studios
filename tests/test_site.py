@@ -1635,6 +1635,24 @@ def test_earfix(browser, base):
     ctx.close()
 
 
+def test_platforms(browser, base):
+    print("video editor: platform picker and safe zone guide")
+    errs = []
+    ctx, pg = new_page(browser, errs, viewport={"width": 1300, "height": 1000})
+    pg.goto(base + "video.html?gvtest&tab=pro"); pg.wait_for_function("() => window.__ve", timeout=10000)
+    size = lambda: pg.evaluate("() => { const c = document.getElementById('cv'); return [c.width, c.height]; }")
+    px = lambda x, y: pg.evaluate("([x, y]) => Array.from(document.getElementById('cv').getContext('2d').getImageData(x, y, 1, 1).data)", [x, y])
+    pg.select_option("#platform", "tiktok"); pg.check("#guide")
+    check("platform: TikTok sets 9:16 and the shape select follows", pg.input_value("#aspect") == "9:16" and size() == [720, 1280] and "TikTok" in pg.inner_text("#pfnote"), str(size()))
+    check("platform: the guide shades the top and the bottom edge but not the middle", px(360, 20)[0] > 40 and px(360, 1250)[0] > 40 and px(360, 640)[0] < 10, str((px(360, 20), px(360, 1250), px(360, 640))))
+    pg.uncheck("#guide"); check("platform: switching the guide off clears it", px(360, 20)[0] < 10)
+    pg.select_option("#platform", "igpost"); check("platform: Instagram post is 4:5", pg.input_value("#aspect") == "4:5" and size() == [720, 900])
+    pg.select_option("#platform", "youtube"); check("platform: YouTube is 16:9", pg.input_value("#aspect") == "16:9" and size() == [1280, 720])
+    pg.select_option("#aspect", "1:1"); check("platform: changing the shape by hand clears the platform", pg.input_value("#platform") == "" and pg.inner_text("#pfnote") == "")
+    check("platform: no script errors", not errs, str(errs[:3]))
+    ctx.close()
+
+
 def test_shorts(browser, base):
     print("shorts maker")
     errs = []
@@ -5010,7 +5028,7 @@ def test_awake(browser, base):
     ctx.close()
 
 
-TESTS = (test_pages, test_a11y, test_editor, test_dj, test_dj_extras, test_dj_four, test_stems, test_grid, test_controls, test_console, test_backup_history, test_tools, test_editor_dsp, test_denoise, test_record, test_studio, test_mixer, test_midi, test_sig_markers, test_studio_rec, test_tempo, test_earfix, test_tapgrid, test_shorts, test_master, test_keys_samples, test_desktop, test_learn, test_home, test_views, test_lessons, test_video, test_video_music, test_video_split, test_audio_split, test_video_pro, test_video_basics, test_video_more, test_spectrogram, test_metronome, test_looper, test_chords, test_visualizer, test_quicktools, test_pitchtools, test_utilities, test_audio, test_tags, test_videohub, test_workspace, test_session, test_tuner_midi, test_practice, test_vocals, test_synth, test_roll_plus, test_automation, test_autodj, test_transitions, test_automix_pro, test_keylock, test_mixmaker_pro, test_setrecord, test_preview, test_energy, test_mixpoints, test_djedit, test_libexport, test_setmap, test_demotracks, test_automix_view, test_demolink, test_toolsearch, test_share_link, test_favorites, test_flows, test_heropads, test_themes, test_reference, test_repair, test_rhythm, test_export_speed, test_djimport, test_mixmaker, test_batch, test_bleep, test_open_file, test_awake, test_offline)
+TESTS = (test_pages, test_a11y, test_editor, test_dj, test_dj_extras, test_dj_four, test_stems, test_grid, test_controls, test_console, test_backup_history, test_tools, test_editor_dsp, test_denoise, test_record, test_studio, test_mixer, test_midi, test_sig_markers, test_studio_rec, test_tempo, test_earfix, test_tapgrid, test_shorts, test_platforms, test_master, test_keys_samples, test_desktop, test_learn, test_home, test_views, test_lessons, test_video, test_video_music, test_video_split, test_audio_split, test_video_pro, test_video_basics, test_video_more, test_spectrogram, test_metronome, test_looper, test_chords, test_visualizer, test_quicktools, test_pitchtools, test_utilities, test_audio, test_tags, test_videohub, test_workspace, test_session, test_tuner_midi, test_practice, test_vocals, test_synth, test_roll_plus, test_automation, test_autodj, test_transitions, test_automix_pro, test_keylock, test_mixmaker_pro, test_setrecord, test_preview, test_energy, test_mixpoints, test_djedit, test_libexport, test_setmap, test_demotracks, test_automix_view, test_demolink, test_toolsearch, test_share_link, test_favorites, test_flows, test_heropads, test_themes, test_reference, test_repair, test_rhythm, test_export_speed, test_djimport, test_mixmaker, test_batch, test_bleep, test_open_file, test_awake, test_offline)
 
 
 def main():
