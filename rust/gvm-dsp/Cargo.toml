@@ -1,0 +1,9 @@
+[package]
+name = "gvm-dsp"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "GoVibeMix audio analysis, compiled to WebAssembly. No dependencies."
+
+[lib]
+crate-type = ["cdylib"]
