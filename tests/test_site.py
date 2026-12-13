@@ -4480,6 +4480,8 @@ def test_demolink(browser, base):
     check("the shortcut opens Automix with three demo tracks", pg.is_visible("#amdemo") and pg.evaluate("() => __am.queue.length") == 3)
     pg.goto(base + "whatsnew.html")
     check("What's new has dated entries", pg.locator("main time").count() >= 3 and "demo tracks" in pg.inner_text("main"))
+    dates = pg.eval_on_selector_all("main time", "els => els.map(e => e.dateTime)")
+    check("What's new lists the newest entry first", dates == sorted(dates, reverse=True), str(dates))
     check("home shortcut: no console errors", not errs, str(errs[:3]))
     ctx.close()
 
