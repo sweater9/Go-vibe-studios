@@ -16,7 +16,11 @@ window.GVDenoise = (() => {
   });
   async function run(chans, rate, strength, onProgress) {
     const seg = await Promise.all(chans.map((c) => resample(c, rate, 48000)));
-    const out = await worker(seg, strength, onProgress || (() => {}));
+    let out;
+    try { out = await worker(seg, strength, onProgress || (() => {})); } catch (e) {
+      if (navigator.onLine) throw e;
+      const err = new Error('Noise removal is saved the first time you use it. Connect to the internet and try again.'); err.offline = true; throw err;
+    }
     return Promise.all(out.map((o) => resample(o, 48000, rate)));
   }
   return { run };

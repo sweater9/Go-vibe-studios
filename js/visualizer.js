@@ -8,7 +8,7 @@
   let st = { bars: null, bass: 0, wave: null };
 
   /* ---------- settings ---------- */
-  const opts = () => ({ style: $('vstyle').value, c1: $('vc1').value, c2: $('vc2').value, bg: $('vbg').value, dark: +$('vdark').value / 100, sens: +$('vsens').value / 100, n: +$('vbars').value, pulse: $('vpulse').checked, prog: $('vprog').checked, title: $('vtitle').value.trim(), sub: $('vsub').value.trim(), tpos: $('vtpos').value });
+  const opts = () => ({ style: $('vstyle').value, c1: $('vc1').value, c2: $('vc2').value, bg: $('vbg').value, dark: +$('vdark').value / 100, sens: +$('vsens').value / 100, n: +$('vbars').value, pulse: $('vpulse').checked, prog: $('vprog').checked, title: $('vtitle').value.trim(), sub: $('vsub').value.trim(), tpos: $('vtpos').value, lyrics: window.GVLyrics.look() });
   function dims(forExport) {
     const asp = $('xasp').value, res = forExport ? +$('xres').value : (asp === '9:16' ? 405 : asp === '1:1' ? 640 : 540);
     if (!forExport) return asp === '16:9' ? [960, 540] : asp === '9:16' ? [405, 720] : [640, 640];
@@ -38,7 +38,7 @@
 
   /* ---------- drawing ---------- */
   function cover(g, im2, W, H, z) { const s = Math.max(W / im2.width, H / im2.height) * z, w = im2.width * s, h = im2.height * s; g.drawImage(im2, (W - w) / 2, (H - h) / 2, w, h); }
-  function drawFrame(g, W, H, t, a, o, total) {
+  function drawFrame(g, W, H, t, a, o, total, at = t) { /* t counts from the start of the video, at is the time in the song */
     const M = Math.min(W, H), pulse = o.pulse ? a.bass : 0;
     // background
     if (o.bg === 'image' && img) { g.fillStyle = '#000'; g.fillRect(0, 0, W, H); cover(g, img, W, H, 1.04 + pulse * 0.05); g.fillStyle = 'rgba(8,8,16,' + o.dark + ')'; g.fillRect(0, 0, W, H); }
@@ -68,6 +68,7 @@
       g.lineWidth = Math.max(2, M * 0.008); g.lineJoin = 'round'; g.lineCap = 'round'; g.strokeStyle = grad(x0, 0, x0 + span, 0); g.shadowColor = o.c1; g.shadowBlur = M * 0.03;
       g.beginPath(); for (let i = 0; i < w.length; i++) { const x = x0 + i / (w.length - 1) * span, y = mid - Math.max(-1, Math.min(1, w[i] * 2.2)) * amp; i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); g.shadowBlur = 0;
     }
+    window.GVLyrics.draw(g, W, H, at, o.lyrics);
     // text
     if (o.title || o.sub) {
       const ty = o.tpos === 'top' ? H * 0.1 : o.tpos === 'center' ? H * 0.5 : H * 0.88; g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = M * 0.012;
@@ -89,7 +90,7 @@
   function frame() {
     raf = requestAnimationFrame(frame); if (!buf) return; size();
     const t = now(), tm = performance.now(), dt = Math.min(0.1, (tm - last) / 1000 || 0.016); last = tm;
-    if (playing && t >= buf.duration - 0.01) { pause(); offset = 0; }
+    if (playing && t >= buf.duration - 0.01) { pause(); offset = 0; window.GVLyrics.ended(); }
     const a = analyse(t, dt, opts().n); drawFrame(g, cv.width, cv.height, t, a, opts(), buf.duration);
     $('time').textContent = fmt(t) + ' / ' + fmt(buf.duration); if (!seeking) $('seek').value = Math.round(t / buf.duration * 1000);
   }
@@ -102,6 +103,12 @@
   $('seek').addEventListener('input', () => { seeking = true; offset = $('seek').value / 1000 * buf.duration; if (playing) play(); });
   $('seek').addEventListener('change', () => { seeking = false; });
 
+  window.GVLyrics.setup({
+    time: () => now(), duration: () => buf.duration, playing: () => playing, pause,
+    restart: () => { offset = 0; play(); },
+    seek: (t) => { offset = t; if (playing) play(); },
+  });
+
   /* ---------- loading ---------- */
   async function load(file) {
     try {
@@ -110,7 +117,7 @@
   }
   function setBuffer(b, name) {
     buf = b; mono = new Float32Array(b.length); for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c); for (let i = 0; i < d.length; i++) mono[i] += d[i] / b.numberOfChannels; }
-    offset = 0; pause(); st = { bars: null, bass: 0, wave: null }; $('viz').classList.remove('hidden'); $('drop').classList.add('hidden');
+    offset = 0; pause(); window.GVLyrics.newSong(); st = { bars: null, bass: 0, wave: null }; $('viz').classList.remove('hidden'); $('drop').classList.add('hidden');
     if (!$('vtitle').value) $('vtitle').value = name.replace(/\.[a-z0-9]{2,4}$/i, '').replace(/_/g, ' '); $('xlen').value = Math.min(600, Math.ceil(b.duration)); $('xlen').max = Math.min(600, Math.ceil(b.duration)); $('xstart').max = Math.floor(b.duration);
     size(); cancelAnimationFrame(raf); frame();
   }
@@ -150,7 +157,7 @@
       const ec = document.createElement('canvas'); ec.width = W; ec.height = H; const eg = ec.getContext('2d'), frames = Math.max(1, Math.ceil(len * fps)); st = { bars: null, bass: 0, wave: null };
       for (let f = 0; f < frames; f++) {
         if (cancelled || fail) break;
-        const t = s0 + f / fps, a = analyse(t, 1 / fps, o.n); drawFrame(eg, W, H, t - s0, a, o, len);
+        const t = s0 + f / fps, a = analyse(t, 1 / fps, o.n); drawFrame(eg, W, H, t - s0, a, o, len, t);
         const vf = new VideoFrame(ec, { timestamp: Math.round(f * 1e6 / fps), duration: Math.round(1e6 / fps) }); venc.encode(vf, { keyFrame: f % (fps * 2) === 0 }); vf.close();
         while (venc.encodeQueueSize > 12) await nap();
         if (f % 6 === 0) { $('xprog').value = Math.round(f / frames * 100); say('Making the video… ' + Math.round(f / frames * 100) + '% (keep this tab open)'); await nap(); }
@@ -168,7 +175,7 @@
     const dest = ctxA.createMediaStreamDestination(), sn = ctxA.createBufferSource(); sn.buffer = buf; sn.connect(dest); const stream = ec.captureStream(fps); dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
     const rec = new MediaRecorder(stream, { mimeType: mt, videoBitsPerSecond: 3e6 }), parts = []; rec.ondataavailable = (e) => e.data.size && parts.push(e.data);
     const done = new Promise((r) => { rec.onstop = r; }); st = { bars: null, bass: 0, wave: null }; rec.start(200); sn.start(0, s0, len); const t0 = ctxA.currentTime; let lastT = t0;
-    await new Promise((res) => { const loop = () => { const el = ctxA.currentTime - t0; if (cancelled || el >= len) return res(); const a = analyse(s0 + el, Math.max(0.001, ctxA.currentTime - lastT), o.n); lastT = ctxA.currentTime; drawFrame(eg, W, H, el, a, o, len); $('xprog').value = Math.round(el / len * 100); say('Recording in real time… ' + Math.round(el / len * 100) + '%'); requestAnimationFrame(loop); }; loop(); });
+    await new Promise((res) => { const loop = () => { const el = ctxA.currentTime - t0; if (cancelled || el >= len) return res(); const a = analyse(s0 + el, Math.max(0.001, ctxA.currentTime - lastT), o.n); lastT = ctxA.currentTime; drawFrame(eg, W, H, el, a, o, len, s0 + el); $('xprog').value = Math.round(el / len * 100); say('Recording in real time… ' + Math.round(el / len * 100) + '%'); requestAnimationFrame(loop); }; loop(); });
     try { sn.stop(); } catch (_) { /* ended */ } rec.stop(); await done; if (cancelled) return 'cancelled';
     const mp4 = /mp4/.test(mt); return { blob: new Blob(parts, { type: mp4 ? 'video/mp4' : 'video/webm' }), kind: mp4 ? 'mp4' : 'webm', W, H };
   }

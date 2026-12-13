@@ -4,11 +4,11 @@
   const count = document.getElementById('tcount'), empty = document.getElementById('tnone');
   const KEYS = {
     'studio.html': 'daw multitrack record mix timeline piano roll drums midi beat', 'samples.html': 'loops drums bass chords beats beat maker',
-    'record.html': 'microphone voice takes vocal', 'keys.html': 'scales chords key camelot keyboard theory', 'audio.html': 'auto fix clean loudness',
+    'record.html': 'microphone voice takes vocal teleprompter script', 'keys.html': 'scales chords key camelot keyboard theory', 'audio.html': 'auto fix clean loudness',
     'slowed.html': 'nightcore reverb sped up slow tiktok', 'pitch.html': 'key change transpose tempo speed', 'practice.html': 'learn play along loop slow down',
     'vocals.html': 'singing takes comp', 'synth.html': 'synthesizer sound keyboard', 'cutter.html': 'trim split join merge cut', 'booster.html': 'louder volume bass normalize',
-    'visualizer.html': 'video mp4 waveform spectrum', 'metronome.html': 'click tempo tap bpm beat', 'tuner.html': 'guitar ukulele pitch note', 'looper.html': 'overdub layers loop pedal',
-    'chords.html': 'guitar ukulele fretboard circle of fifths', 'video.html': 'clip movie subtitles trim greenscreen screen record', 'editor.html': 'wav mp3 fade noise waveform trim',
+    'visualizer.html': 'video mp4 waveform spectrum lyrics lyric video srt', 'metronome.html': 'click tempo tap bpm beat', 'tuner.html': 'guitar ukulele pitch note', 'looper.html': 'overdub layers loop pedal',
+    'chords.html': 'guitar ukulele fretboard circle of fifths', 'video.html': 'clip movie subtitles trim greenscreen screen record teleprompter', 'editor.html': 'wav mp3 fade noise waveform trim',
     'master.html': 'lufs loudness limiter streaming', 'reference.html': 'compare mix eq', 'repair.html': 'clicks hum clipping noise fix', 'rhythm.html': 'timing taps trainer', 'shorts.html': 'highlight clip tiktok reels youtube shorts vertical captions subtitles viral', 'earfix.html': 'ear training eq frequency hear boost cut mixing', 'tapgrid.html': 'tap beat grid bpm downbeat markers csv audacity labels',
     'convert.html': 'mp3 wav format', 'tomidi.html': 'notes melody hum transcribe', 'dj.html': 'mix automix decks turntable crossfade transitions set', 'bpm.html': 'tempo key camelot detect',
     'lessons.html': 'learn dj beatmatching tutorial', 'learn-music.html': 'learn theory ear training production tutorial', 'djedit.html': 'extend radio edit loop',
@@ -47,7 +47,8 @@
     [['ear training', 'train my ears', 'hear frequencies', 'eq practice', 'frequency'], ['earfix.html']],
     [['beat grid', 'tap the beat', 'beat markers', 'beat times', 'downbeat', 'tap along'], ['tapgrid.html', 'bpm.html']],
     [['radio edit', 'extend', 'dj edit', 'longer version', 'shorter version'], ['djedit.html']],
-    [['visualizer', 'visualiser', 'lyric video', 'waveform video', 'music video'], ['visualizer.html']],
+    [['teleprompter', 'autocue', 'read a script', 'script while recording'], ['record.html', 'video.html']],
+    [['visualizer', 'visualiser', 'lyrics', 'lyric video', 'waveform video', 'music video'], ['visualizer.html']],
     [['compare', 'reference', 'like another song', 'match another'], ['reference.html']],
     [['tags', 'tag editor', 'metadata', 'id3', 'cover art', 'album art', 'artwork', 'artist name', 'song info', 'track info'], ['tags.html']],
     [['edit', 'editor', 'fade', 'normalize', 'normalise', 'eq'], ['editor.html']]

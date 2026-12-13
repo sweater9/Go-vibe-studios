@@ -91,6 +91,19 @@ canvas.wave { width: 100%; height: 180px; display: block; background: #07070f; b
 .shapes label { display: flex; width: 100%; align-items: center; gap: 8px; min-height: 40px; border-bottom: 1px solid var(--line); font-size: 14px; }
 .status { color: var(--muted); font-size: 13px; min-height: 18px; }
 .hidden { display: none !important; }
+/* lyric timing on the visualizer */
+.lynow { font-size: 18px; margin: 0 0 8px; min-height: 2.6em; overflow-wrap: anywhere; }
+.btn.lytap { width: 100%; min-height: 72px; font-size: 20px; touch-action: manipulation; }
+/* teleprompter */
+.prompt-setup summary { cursor: pointer; padding: 8px 0; }
+.prompt-setup .row { margin-top: 10px; align-items: flex-end; }
+.prompter { position: fixed; top: 0; left: 0; right: 0; padding-top: env(safe-area-inset-top); z-index: 40; background: #07070f; border-bottom: 2px solid var(--accent); }
+.promptview { height: 38vh; overflow-y: auto; overscroll-behavior: contain; }
+.promptview.mirror { transform: scaleX(-1); }
+.prompttext { max-width: 760px; margin: 0 auto; padding: 0 16px; line-height: 1.4; font-weight: 700; white-space: pre-wrap; overflow-wrap: anywhere; }
+.promptview::before { content: ''; display: block; height: 12px; }
+.promptview::after { content: ''; display: block; height: 34vh; }
+.promptbar { justify-content: center; gap: 6px; padding: 6px 8px; border-top: 1px solid var(--line); }
 
 .modal { position: fixed; inset: 0; background: #000b; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 16px; }
 .modal .box { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; width: min(760px, 100%); max-height: 94vh; overflow: auto; }

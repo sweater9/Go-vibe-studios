@@ -48,7 +48,7 @@
     const s = document.createElement('div'); s.id = 'offlinebadge'; s.setAttribute('role', 'status'); s.style.cssText = 'margin-top:8px;font-size:12px;color:var(--muted)';
     foot.appendChild(s);
     let ready = false;
-    const paint = () => { s.textContent = !navigator.onLine ? 'You are offline. Working from the copy saved in this browser.' : ready ? 'Ready offline: every tool is saved in this browser.' : ''; };
+    const paint = () => { s.textContent = !navigator.onLine ? 'You are offline. Working from the copy saved in this browser.' : ready ? 'Ready offline: the tools are saved in this browser. Noise removal is saved the first time you use it.' : ''; };
     const probe = () => navigator.serviceWorker.getRegistration().then((r) => (r && r.active ? caches.keys() : [])).then((keys) => {
       const k = keys.filter((x) => /^govibe-v/.test(x)).pop(); return k ? caches.open(k).then((c) => c.keys()) : [];
     }).then((reqs) => { ready = reqs.length > 40; paint(); }).catch(() => {});

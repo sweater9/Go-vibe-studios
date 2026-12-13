@@ -34,7 +34,7 @@
 
 <main id="main" tabindex="-1" class="wrap">
   <h1>Music visualizer</h1>
-  <p class="lead">Drop in a song and get a video that moves with it. Choose the look, add a cover and a title, then save an MP4 for YouTube, Instagram or TikTok. It is made on your device and nothing is uploaded.</p>
+  <p class="lead">Drop in a song and get a video that moves with it. Choose the look, add a cover, a title and timed lyrics, then save an MP4 for YouTube, Instagram or TikTok. It is made on your device and nothing is uploaded.</p>
 
   <div class="drop" id="drop" role="button" tabindex="0"><strong>Drop an audio file here</strong> or press to choose one<p class="status" id="dropmsg">MP3, WAV, OGG or M4A.</p></div>
   <input type="file" id="file" accept="audio/*,.m4a,.mp3,.wav,.aac,.ogg,.opus,.flac,.caf,.aif,.aiff,.3gp,.amr,video/mp4" hidden>
@@ -74,6 +74,35 @@
     </div>
 
     <div class="panel">
+      <h2>Lyrics</h2>
+      <p class="status">Make a lyric video: paste the words, then tap each line in time with the song.</p>
+      <label class="ctl" style="margin-top:8px">Words, one line for each line of the song<textarea id="lytext" rows="6"></textarea></label>
+      <div class="row" style="align-items:flex-end;margin-top:10px">
+        <label class="ctl">Lyric position<select id="lypos"><option value="center">Middle</option><option value="top">Top</option><option value="bottom">Lower</option></select></label>
+        <label class="ctl">Lyric size<select id="lysize"><option value="0.75">Small</option><option value="1" selected>Medium</option><option value="1.35">Large</option></select></label>
+        <button type="button" class="btn primary" id="lystart">Start timing</button>
+        <button type="button" class="btn" id="lyload">Load SRT</button>
+        <input type="file" id="lyfile" accept=".srt,.vtt,text/vtt" hidden>
+      </div>
+      <div id="lytiming" class="hidden" style="margin-top:12px">
+        <p id="lynow" class="lynow" role="status"></p>
+        <button type="button" class="btn primary lytap" id="lytap">Next line</button>
+        <div class="row" style="margin-top:8px">
+          <button type="button" class="btn" id="lyclear">Clear the screen</button>
+          <button type="button" class="btn" id="lyundo">Undo last tap</button>
+          <button type="button" class="btn" id="lydone">Done</button>
+        </div>
+      </div>
+      <p class="status" id="lystatus" role="status"></p>
+      <div class="row hidden" id="lyafter">
+        <button type="button" class="btn" id="lyearly">Show lines earlier</button>
+        <button type="button" class="btn" id="lylate">Show lines later</button>
+        <button type="button" class="btn" id="lysave">Download SRT</button>
+        <button type="button" class="btn" id="lyremove">Remove timings</button>
+      </div>
+    </div>
+
+    <div class="panel">
       <h2>Make the video</h2>
       <div class="row" style="align-items:flex-end">
         <label class="ctl">Shape<select id="xasp"><option value="16:9">Wide 16:9</option><option value="9:16">Tall 9:16</option><option value="1:1">Square 1:1</option></select></label>
@@ -97,6 +126,7 @@
 </main>
 <footer>GoVibeMix · <nav aria-label="Footer" class="fnav"><a href="about.html">About</a> · <a href="inside.html">What's inside</a> · <a href="faq.html">FAQ</a> · <a href="whatsnew.html">What's new</a> · <a href="blog.html">Blog</a> · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a> · <a href="contact.html">Contact</a></nav></footer>
 <script src="js/spectrum.js"></script>
+<script src="js/lyrics.js"></script>
 <script src="js/visualizer.js"></script>
 <script src="js/pwa.js"></script>
 </body>

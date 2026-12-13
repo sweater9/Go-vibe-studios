@@ -350,7 +350,7 @@
       snapshot();
       chans = chans.map((c, ci) => { const o = c.slice(), r = back[ci]; for (let i = 0; i < b - a; i++) o[a + i] = Math.max(-1, Math.min(1, i < r.length ? r[i] : c[a + i])); return o; });
       refresh(); dn.textContent = 'Done. Background noise reduced' + (strength < 1 ? ' (' + Math.round(strength * 100) + '% strength)' : '') + '. Undo brings the original back.';
-    } catch (e) { dn.textContent = 'Could not remove noise in this browser (' + ((e && e.message) || 'unknown error') + '). A recent Chrome, Edge or Firefox is needed.'; }
+    } catch (e) { dn.textContent = e && e.offline ? e.message : 'Could not remove noise in this browser (' + ((e && e.message) || 'unknown error') + '). A recent Chrome, Edge or Firefox is needed.'; }
     finally { dnBusy = false; $('denoise').disabled = false; }
   }
   $('denoise').onclick = denoise;

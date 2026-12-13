@@ -3465,6 +3465,73 @@ def test_mixmaker(browser, base):
 
 
 # ---------------------------------------------------------------- offline support
+def test_prompter(browser, base):
+    print("teleprompter (fake camera and microphone)")
+    errs = []
+    b2 = _sp_instance.chromium.launch(args=["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--autoplay-policy=no-user-gesture-required"])
+    ctx = b2.new_context(permissions=["microphone", "camera"], viewport={"width": 390, "height": 760})
+    pg = ctx.new_page()
+    pg.on("pageerror", lambda e: errs.append(f"pageerror: {e}"))
+    pg.on("console", lambda m: errs.append(f"console: {m.text}") if m.type == "error" else None)
+    pg.goto(base + "record.html?gvtest"); pg.click("#allow"); pg.wait_for_selector("#rig:not(.hidden)")
+    pg.uncheck("#cd"); pg.click("#rec"); pg.wait_for_timeout(200)
+    check("prompter: nothing appears without a script", pg.locator(".prompter").count() == 0)
+    pg.click("#rec"); pg.wait_for_timeout(300)
+    pg.click(".prompt-setup summary")
+    pg.fill(".prompt-setup textarea", "Hello and welcome to the show. " * 80)
+    check("prompter: the reading time is shown", "words, about" in pg.inner_text(".prompt-setup"))
+    pg.click("#rec"); pg.wait_for_timeout(3200)
+    top = pg.evaluate("() => document.querySelector('.promptview').scrollTop")
+    check("prompter: opens with the recording and scrolls", pg.locator(".prompter").count() == 1 and top > 5, str(top))
+    check("prompter: fits a phone without sideways scrolling", pg.evaluate("() => document.documentElement.scrollWidth <= 391"))
+    pg.click(".promptstop"); pg.wait_for_timeout(500)
+    check("prompter: its Stop button ends the recording and closes it", pg.evaluate("() => !__rec.recording && __rec.takes.length === 2") and pg.locator(".prompter").count() == 0)
+    pg.click("text=Practise now"); pg.wait_for_timeout(200)
+    check("prompter: practice has no Stop recording button", pg.locator(".prompter").count() == 1 and pg.locator(".promptstop").is_hidden())
+    pg.keyboard.press("Escape")
+    check("prompter: Escape closes it", pg.locator(".prompter").count() == 0)
+    pg.reload(); pg.wait_for_selector(".prompt-setup", state="attached")
+    check("prompter: the script is kept in this browser", pg.input_value(".prompt-setup textarea").startswith("Hello and welcome"))
+    pg.goto(base + "video.html?tab=pro&gvtest"); pg.click("#camera"); pg.wait_for_selector(".prompter", timeout=10000); pg.wait_for_timeout(1500)
+    pg.click(".promptstop"); pg.wait_for_function("() => !document.querySelector('.prompter')", timeout=10000); pg.wait_for_timeout(800)
+    check("prompter: works with the camera recording in the video editor", "Record camera" in pg.inner_text("#camera") and "Camera recording 1" in pg.inner_text("#cliplist"))
+    check("prompter: no errors", not errs, str(errs[:3]))
+    ctx.close(); b2.close()
+
+
+def test_lyrics(browser, base):
+    print("visualizer lyric video")
+    errs = []
+    ctx, pg = new_page(browser, errs, viewport={"width": 390, "height": 760})
+    pg.goto(base + "visualizer.html?gvtest")
+    pg.evaluate("() => { const c = __viz.ctxA, b = c.createBuffer(1, c.sampleRate * 8, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = 0.3 * Math.sin(i / 20); __viz.setBuffer(b, 'song.wav'); }")
+    pg.click("#lystart")
+    check("lyrics: timing needs words first", pg.locator("#lytiming").is_hidden() and "words first" in pg.inner_text("#lystatus"))
+    pg.fill("#lytext", "First line\n\nSecond line\nThird line")
+    pg.click("#lystart"); pg.wait_for_timeout(400)
+    check("lyrics: the next words are shown", "First line" in pg.inner_text("#lynow"))
+    pg.click("#lytap"); pg.wait_for_timeout(500)
+    pg.keyboard.press("Enter"); pg.wait_for_timeout(500)
+    pg.click("#lytap"); pg.wait_for_timeout(500); pg.click("#lyclear"); pg.click("#lydone")
+    cues = pg.evaluate("GVLyrics.cues")
+    check("lyrics: three lines and a clear, in order", [c["i"] for c in cues] == [0, 1, 2, -1] and all(a["t"] < b["t"] for a, b in zip(cues, cues[1:])), str(cues))
+    srt = pg.evaluate("GVLyrics.toSrt()")
+    check("lyrics: SRT has the three lines", srt.count("-->") == 3 and "Second line" in srt, srt)
+    lit = """(t) => { const c = document.createElement('canvas'); c.width = 640; c.height = 360; const g = c.getContext('2d'); GVLyrics.draw(g, 640, 360, t, GVLyrics.look()); return g.getImageData(0, 0, 640, 360).data.some((v) => v > 0); }"""
+    check("lyrics: drawn during a line, not before it or after the clear", pg.evaluate(lit, cues[0]["t"] + 0.2) and not pg.evaluate(lit, 0) and not pg.evaluate(lit, cues[3]["t"] + 0.1))
+    pg.click("#lylate")
+    later = pg.evaluate("GVLyrics.cues")
+    check("lyrics: every line can be shifted", abs(later[0]["t"] - cues[0]["t"] - 0.1) < 1e-6)
+    n = pg.evaluate("GVLyrics.fromSrt('1\\n00:00:01,000 --> 00:00:02,500\\nHello there\\n\\n2\\n00:00:04,000 --> 00:00:05,000\\nAgain\\n')")
+    check("lyrics: an SRT file loads", n == 2 and pg.input_value("#lytext") == "Hello there\nAgain" and [c["i"] for c in pg.evaluate("GVLyrics.cues")] == [0, -1, 1, -1])
+    pg.select_option("#xres", "480"); pg.fill("#xlen", "3")
+    res = pg.evaluate("__viz.exportVideo().then((r) => r && r.blob && r.blob.size)")
+    check("lyrics: a video is made with lyrics on it", bool(res) and res > 1000, str(res))
+    check("lyrics: fits a phone without sideways scrolling", pg.evaluate("() => document.documentElement.scrollWidth <= 391"))
+    check("lyrics: no errors", not errs, str(errs[:3]))
+    ctx.close()
+
+
 def test_offline(browser, base):
     print("offline support")
     errs = []
@@ -3480,6 +3547,21 @@ def test_offline(browser, base):
     check("an address without .html opens its saved page while offline", pg.inner_text("h1").strip() == "Instrument tuner", pg.inner_text("h1"))
     pg.goto(base + "no-such-page")
     check("an unknown address falls back to the home page while offline", pg.locator("#dbpm").count() == 1)
+    ctx.set_offline(False)
+    # the noise removal library is not part of the first visit; it is saved when first used and then works offline
+    lib = "() => caches.match('js/vendor/rnnoise-sync.js').then((r) => !!r)"
+    run = "async () => { const s = document.createElement('script'); if (!window.GVDenoise) { s.src = 'js/denoise.js'; await new Promise((r) => { s.onload = r; document.head.appendChild(s); }); } try { const o = await GVDenoise.run([new Float32Array(48000)], 48000, 1); return o[0].length; } catch (e) { return e.message; } }"
+    pg.goto(base + "editor.html"); pg.evaluate("navigator.serviceWorker.ready.then(() => true)"); pg.wait_for_function("() => !!navigator.serviceWorker.controller")
+    check("the large noise removal library is not downloaded on the first visit", not pg.evaluate(lib))
+    ctx.set_offline(True)
+    msg = pg.evaluate(run)
+    check("offline before first use, noise removal says what to do", "Connect to the internet" in str(msg), str(msg))
+    ctx.set_offline(False)
+    check("noise removal works online", pg.evaluate(run) == 48000)
+    pg.wait_for_function(lib)
+    ctx.set_offline(True)
+    pg.goto(base + "editor.html")
+    check("after first use, noise removal works offline", pg.evaluate(run) == 48000)
     ctx.set_offline(False)
     ctx.close()
     ctx = browser.new_context(service_workers="block")
@@ -5030,7 +5112,7 @@ def test_awake(browser, base):
     ctx.close()
 
 
-TESTS = (test_pages, test_a11y, test_editor, test_dj, test_dj_extras, test_dj_four, test_stems, test_grid, test_controls, test_console, test_backup_history, test_tools, test_editor_dsp, test_denoise, test_record, test_studio, test_mixer, test_midi, test_sig_markers, test_studio_rec, test_tempo, test_earfix, test_tapgrid, test_shorts, test_platforms, test_master, test_keys_samples, test_desktop, test_learn, test_home, test_views, test_lessons, test_video, test_video_music, test_video_split, test_audio_split, test_video_pro, test_video_basics, test_video_more, test_spectrogram, test_metronome, test_looper, test_chords, test_visualizer, test_quicktools, test_pitchtools, test_utilities, test_audio, test_tags, test_videohub, test_workspace, test_session, test_tuner_midi, test_practice, test_vocals, test_synth, test_roll_plus, test_automation, test_autodj, test_transitions, test_automix_pro, test_keylock, test_mixmaker_pro, test_setrecord, test_preview, test_energy, test_mixpoints, test_djedit, test_libexport, test_setmap, test_demotracks, test_automix_view, test_demolink, test_toolsearch, test_share_link, test_favorites, test_flows, test_heropads, test_themes, test_reference, test_repair, test_rhythm, test_export_speed, test_djimport, test_mixmaker, test_batch, test_bleep, test_open_file, test_awake, test_offline)
+TESTS = (test_pages, test_a11y, test_editor, test_dj, test_dj_extras, test_dj_four, test_stems, test_grid, test_controls, test_console, test_backup_history, test_tools, test_editor_dsp, test_denoise, test_record, test_studio, test_mixer, test_midi, test_sig_markers, test_studio_rec, test_tempo, test_earfix, test_tapgrid, test_shorts, test_platforms, test_master, test_keys_samples, test_desktop, test_learn, test_home, test_views, test_lessons, test_video, test_video_music, test_video_split, test_audio_split, test_video_pro, test_video_basics, test_video_more, test_spectrogram, test_metronome, test_looper, test_chords, test_visualizer, test_quicktools, test_pitchtools, test_utilities, test_audio, test_tags, test_videohub, test_workspace, test_session, test_tuner_midi, test_practice, test_vocals, test_synth, test_roll_plus, test_automation, test_autodj, test_transitions, test_automix_pro, test_keylock, test_mixmaker_pro, test_setrecord, test_preview, test_energy, test_mixpoints, test_djedit, test_libexport, test_setmap, test_demotracks, test_automix_view, test_demolink, test_toolsearch, test_share_link, test_favorites, test_flows, test_heropads, test_themes, test_reference, test_repair, test_rhythm, test_export_speed, test_djimport, test_mixmaker, test_batch, test_bleep, test_open_file, test_awake, test_prompter, test_lyrics, test_offline)
 
 
 def main():
