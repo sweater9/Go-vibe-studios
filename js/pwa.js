@@ -33,27 +33,40 @@
   const main = document.getElementById('main'); if (!main) return;
   const box = document.createElement('div'); box.setAttribute('role', 'note');
   box.style.cssText = 'display:flex;gap:10px;align-items:center;justify-content:space-between;margin:12px 0;padding:10px 14px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);font-size:14px;color:var(--muted)';
-  const t = document.createElement('span'); t.textContent = 'Tip: tap the Share button in Safari, then Add to Home Screen, to open GoVibeMix like an app. It also works offline after your first visit.';
+  const t = document.createElement('span'); t.textContent = 'Tip: tap the Share button in Safari, then Add to Home Screen, to open GoVibeMix like an app that also works offline.';
   const b = document.createElement('button'); b.className = 'btn'; b.textContent = 'Got it'; b.setAttribute('aria-label', 'Dismiss the Home Screen tip');
   b.addEventListener('click', () => { try { localStorage.setItem('govibe.a2hs', '1'); } catch (_) {} box.remove(); });
   box.append(t, b); main.insertBefore(box, main.firstChild);
 })();
-/* A small status line in the footer: "Ready offline" once every tool is saved in this browser, and a notice while the connection is down. Local only. */
+/* Offline copies. The page asks the offline worker to save itself, and a small footer line says what is saved, with a button to save every tool.
+ * An installed app saves everything on its own. A notice shows while the connection is down. Local only. */
 (() => {
   if (!('serviceWorker' in navigator) || !window.caches || /[?&]gvtest\b/.test(location.search)) return;
   const secure = location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
   if (!secure) return;
+  const ask = (msg) => navigator.serviceWorker.ready.then((r) => new Promise((res) => { const ch = new MessageChannel(); ch.port1.onmessage = (e) => res(e.data || {}); r.active.postMessage(msg, [ch.port2]); }));
   const start = () => {
     const foot = document.querySelector('footer'); if (!foot) return;
     const s = document.createElement('div'); s.id = 'offlinebadge'; s.setAttribute('role', 'status'); s.style.cssText = 'margin-top:8px;font-size:12px;color:var(--muted)';
-    foot.appendChild(s);
-    let ready = false;
-    const paint = () => { s.textContent = !navigator.onLine ? 'You are offline. Working from the copy saved in this browser.' : ready ? 'Ready offline: every tool is saved in this browser.' : ''; };
-    const probe = () => navigator.serviceWorker.getRegistration().then((r) => (r && r.active ? caches.keys() : [])).then((keys) => {
-      const k = keys.filter((x) => /^govibe-v/.test(x)).pop(); return k ? caches.open(k).then((c) => c.keys()) : [];
-    }).then((reqs) => { ready = reqs.length > 40; paint(); }).catch(() => {});
-    addEventListener('online', paint); addEventListener('offline', paint);
-    probe(); setTimeout(probe, 6000); navigator.serviceWorker.addEventListener('controllerchange', () => setTimeout(probe, 3000));
+    const t = document.createElement('span'), b = document.createElement('button');
+    b.type = 'button'; b.className = 'btn mini'; b.id = 'saveall'; b.textContent = 'Save all tools for offline use (about 5 MB)'; b.style.marginLeft = '6px'; b.hidden = true;
+    s.append(t, b); foot.appendChild(s);
+    let full = null, note = '';
+    const paint = () => {
+      t.textContent = !navigator.onLine ? 'You are offline. Working from the copy saved in this browser.' : note || (full ? 'Ready offline: every tool is saved in this browser.' : full === false ? 'Pages you open are saved for offline use.' : '');
+      b.hidden = full !== false || !navigator.onLine || !!note;
+    };
+    const saveAll = () => {
+      note = 'Saving every tool\u2026'; paint();
+      return ask({ type: 'save-all' }).then((r) => { full = !!r.full; note = full ? '' : 'Could not save everything. Check the connection, then reload the page to try again.'; paint(); });
+    };
+    b.addEventListener('click', saveAll);
+    addEventListener('online', paint); addEventListener('offline', paint); paint();
+    const installed = navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+    addEventListener('appinstalled', saveAll);
+    /* this page and the files it loaded, so it opens again without a connection */
+    const used = [location.pathname, ...performance.getEntriesByType('resource').map((e) => e.name).filter((u) => u.startsWith(location.origin + '/'))];
+    ask({ type: 'save', urls: used }).then(() => ask({ type: 'status' })).then((r) => { full = !!r.full; paint(); if (!full && installed) saveAll(); });
   };
   window.addEventListener('load', start);
 })();

@@ -54,6 +54,21 @@
   </div>
 
   <div class="panel">
+    <h2>Set list</h2>
+    <p class="status">Set up a song above and below, name it and add it. Then step through your songs on stage or in rehearsal. The list is saved only in this browser.</p>
+    <div class="row" style="align-items:flex-end">
+      <label class="ctl">Song name<input type="text" id="slname" maxlength="60" placeholder="Song 1"></label>
+      <button class="btn" id="sladd" type="button">Add to set list</button>
+    </div>
+    <ol id="sllist" style="list-style:none;padding:0;margin:12px 0"></ol>
+    <div class="row">
+      <button class="btn" id="slprev" type="button">◀ Previous song</button>
+      <button class="btn" id="slnext" type="button">Next song ▶</button>
+    </div>
+    <p class="status" id="slstatus" role="status"></p>
+  </div>
+
+  <div class="panel">
     <h2>Rhythm</h2>
     <div class="row" style="align-items:flex-end">
       <label class="ctl">Beats per bar
@@ -87,6 +102,17 @@
       <label class="ctl">Every (bars)<input type="number" id="trbars" min="1" max="32" value="4" style="width:80px"></label>
       <label class="ctl">Stop at (BPM)<input type="number" id="trmax" min="30" max="300" value="140" style="width:90px"></label>
     </div>
+  </div>
+
+  <div class="panel">
+    <h2>Silent bars</h2>
+    <p class="status">The click drops out for a while and then returns, so you can hear whether your timing held. The beat lights go out too.</p>
+    <div class="row" style="align-items:flex-end">
+      <label class="row time"><input type="checkbox" id="gap"> Drop the click</label>
+      <label class="ctl">Click for (bars)<input type="number" id="gapon" min="1" max="32" value="3" style="width:80px"></label>
+      <label class="ctl">Silent for (bars)<input type="number" id="gapoff" min="1" max="32" value="1" style="width:80px"></label>
+    </div>
+    <p class="status" id="gapnow" role="status"></p>
   </div>
 
   <div class="prose">
