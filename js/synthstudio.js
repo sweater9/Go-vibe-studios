@@ -120,7 +120,7 @@
       items.forEach(([k, label, a, b, st]) => {
         const l = document.createElement('label'); l.className = 'ctl'; let el;
         if (Array.isArray(a)) { el = document.createElement('select'); a.forEach((o) => el.appendChild(Object.assign(document.createElement('option'), { value: o, textContent: o }))); l.append(document.createTextNode(label), el); el.onchange = () => { P[k] = el.value; custom(); push(); }; }
-        else { el = document.createElement('input'); el.type = 'range'; el.min = a; el.max = b; el.step = st; const o = document.createElement('output'); l.append(document.createTextNode(label + ' '), o, el); el.oninput = () => { P[k] = +el.value; o.textContent = el.value; if (k === 'vol' || k === 'dly' || k === 'dtime' || k === 'rev') push(); }; el.onchange = () => { custom(); }; el._o = o; }
+        else { el = document.createElement('input'); el.type = 'range'; el.min = a; el.max = b; el.step = st; el.setAttribute('aria-label', label); const o = document.createElement('output'); l.append(document.createTextNode(label + ' '), o, el); el.oninput = () => { P[k] = +el.value; o.textContent = el.value; if (k === 'vol' || k === 'dly' || k === 'dtime' || k === 'rev') push(); }; el.onchange = () => { custom(); }; el._o = o; }
         el.id = 's-' + k; ctl[k] = el; g.appendChild(l);
       });
       f.appendChild(g); box.appendChild(f);

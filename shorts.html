@@ -54,12 +54,12 @@
     <div class="vsplit">
       <div class="panel">
         <h2>2. Frame and captions</h2>
-        <label class="ctl">Clip starts at <output id="sout">0:00.00</output><input type="range" id="start" min="0" max="1000" value="0" aria-label="Clip start"></label>
+        <label for="start" class="ctl">Clip starts at <output id="sout">0:00.00</output><input type="range" id="start" min="0" max="1000" value="0" aria-label="Clip start"></label>
         <div class="row" style="align-items:flex-end">
           <label class="ctl" style="min-width:0">Fit<select id="fit" style="background:var(--bg);border:1px solid var(--line);color:var(--text);padding:9px;border-radius:10px"><option value="fill">Fill the frame (crops the sides)</option><option value="blur">Whole picture, blurred background</option></select></label>
           <label class="ctl" style="min-width:0">Size<select id="res" style="background:var(--bg);border:1px solid var(--line);color:var(--text);padding:9px;border-radius:10px"><option value="720">720 by 1280</option><option value="1080">1080 by 1920</option></select></label>
         </div>
-        <label class="ctl" id="xwrap">Crop position <output id="xout">centre</output><input type="range" id="cx" min="0" max="100" value="50" aria-label="Which part of the picture to keep"></label>
+        <label for="cx" class="ctl" id="xwrap">Crop position <output id="xout">centre</output><input type="range" id="cx" min="0" max="100" value="50" aria-label="Which part of the picture to keep"></label>
         <label class="ctl">Title (shown at the top)<input type="text" id="title" maxlength="80" placeholder="Optional"></label>
         <label class="ctl">Captions: one per line, as time then text, for example <code>0:03 Here we go</code>. Times count from the start of the clip.<textarea id="caps" rows="5" style="background:var(--bg);border:1px solid var(--line);color:var(--text);padding:9px;border-radius:10px;width:100%" aria-label="Captions"></textarea></label>
         <div class="row"><button class="btn" id="subfile-b">Load SRT or VTT file</button><input type="file" id="subfile" accept=".srt,.vtt,text/vtt,application/x-subrip,text/plain" hidden aria-label="Subtitle file"></div>

@@ -41,7 +41,7 @@
     <div id="pmain" class="hidden">
       <div class="row"><button class="btn" data-preset="75,0">Practice at 75%</button><button class="btn" data-preset="50,0">Half speed</button><button class="btn" data-preset="100,-2">Down 2 semitones</button><button class="btn" data-preset="100,2">Up 2 semitones</button><button class="btn" data-preset="100,0">Reset</button></div>
       <div class="row" style="margin-top:10px;align-items:flex-end">
-        <label class="ctl" style="flex:1;min-width:150px">Speed <output id="vs"></output><input type="range" id="pspeed" min="50" max="200" step="1" value="100"></label><label class="ctl" style="flex:1;min-width:150px">Pitch <output id="vp"></output><input type="range" id="psemi" min="-12" max="12" step="1" value="0"></label><label class="ctl" style="min-width:110px">Fine tune (cents)<input type="number" id="pcents" min="-99" max="99" step="1" value="0"></label>
+        <label for="pspeed" class="ctl" style="flex:1;min-width:150px">Speed <output id="vs"></output><input type="range" id="pspeed" min="50" max="200" step="1" value="100"></label><label for="psemi" class="ctl" style="flex:1;min-width:150px">Pitch <output id="vp"></output><input type="range" id="psemi" min="-12" max="12" step="1" value="0"></label><label class="ctl" style="min-width:110px">Fine tune (cents)<input type="number" id="pcents" min="-99" max="99" step="1" value="0"></label>
       </div>
       <div class="row" style="margin-top:8px"><label class="row time" style="gap:6px"><input type="checkbox" id="ptape"> Tape mode: speed and pitch move together</label></div>
       <div class="row" style="margin-top:8px;align-items:flex-end">

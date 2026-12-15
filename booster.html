@@ -43,9 +43,9 @@
         <button class="btn" data-preset="6,0,0,0">Louder</button><button class="btn" data-preset="0,10,0,0">More bass</button><button class="btn" data-preset="4,8,2,1">Loud and punchy</button><button class="btn" data-preset="0,0,0,1">Normalize only</button><button class="btn" data-preset="0,0,0,0">Reset</button>
       </div>
       <div class="row" style="margin-top:10px;align-items:flex-end">
-        <label class="ctl" style="flex:1">Volume <output id="vv"></output><input type="range" id="bvol" min="-24" max="24" step="1" value="0"></label>
-        <label class="ctl" style="flex:1">Bass <output id="vb"></output><input type="range" id="bbass" min="-12" max="18" step="1" value="0"></label>
-        <label class="ctl" style="flex:1">Treble <output id="vt"></output><input type="range" id="btreb" min="-12" max="12" step="1" value="0"></label>
+        <label for="bvol" class="ctl" style="flex:1">Volume <output id="vv"></output><input type="range" id="bvol" min="-24" max="24" step="1" value="0"></label>
+        <label for="bbass" class="ctl" style="flex:1">Bass <output id="vb"></output><input type="range" id="bbass" min="-12" max="18" step="1" value="0"></label>
+        <label for="btreb" class="ctl" style="flex:1">Treble <output id="vt"></output><input type="range" id="btreb" min="-12" max="12" step="1" value="0"></label>
       </div>
       <div class="row" style="margin-top:8px">
         <label class="row time" style="gap:6px"><input type="checkbox" id="bsoft" checked> Soft clip peaks</label>
