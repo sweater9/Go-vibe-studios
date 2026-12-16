@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Karaoke maker — GoVibeMix</title>
+<meta name="description" content="Turn down the lead vocal in a song to make a practice backing track, listen to the result and save it. Free, private, and nothing is uploaded.">
+<link rel="canonical" href="https://govibemix.com/karaoke">
+<meta name="theme-color" content="#0b0b14">
+<link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="GoVibeMix">
+<meta property="og:title" content="Karaoke maker — GoVibeMix">
+<meta property="og:description" content="Turn down the lead vocal in a song to make a practice backing track, listen to the result and save it. Free, private, and nothing is uploaded.">
+<meta property="og:url" content="https://govibemix.com/karaoke">
+<meta property="og:image" content="https://govibemix.com/icons/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="css/style.css">
+<script src="js/theme.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<nav class="nav" aria-label="Main">
+  <a class="brand" href="index.html"><img src="icons/favicon.svg" alt="" width="26" height="26">Go<span>Vibe</span>Mix</a>
+  <a class="link" href="studio.html">Studio</a>
+  <a class="link" href="editor.html">Audio Editor</a>
+  <a class="link" href="video.html">Video</a>
+  <a class="link" href="dj.html">DJ</a>
+  <a class="link" href="lessons.html">Learn</a>
+  <a class="link" href="index.html#tools">All tools</a>
+</nav>
+
+<main id="main" tabindex="-1" class="wrap">
+  <h1>Karaoke maker</h1>
+  <p class="lead">Turn down the singer to make a backing track you can practise over. Open a song, wait for it to be split, then choose how much voice to keep. Nothing is uploaded.</p>
+  <div class="panel">
+    <div class="drop" id="drop" data-input="file" role="button" tabindex="0"><strong>Drop a song here</strong> or press to choose one<p class="status">Stereo files work best. Up to 5 minutes.</p></div>
+    <input type="file" id="file" accept="audio/*,.m4a,.mp3,.wav,.aac,.ogg,.opus,.flac,.caf,.aif,.aiff,.3gp,.amr,video/mp4" hidden aria-label="Choose a song">
+    <div id="work" class="hidden">
+      <p class="status" id="name"></p>
+      <label for="voice" class="ctl">Voice level <output id="vv"></output><input type="range" id="voice" min="0" max="100" step="5" value="0"></label>
+      <div class="row" style="margin-top:12px;align-items:flex-end">
+        <button class="btn" id="play">▶ Preview</button><button class="btn" id="orig">Hear the original</button>
+        <label class="ctl" style="min-width:0">Format<select id="fmt"><option value="mp3">MP3</option><option value="wav">WAV</option></select></label>
+        <button class="btn primary" id="go">Save</button><button class="btn mini" id="again">Choose another song</button>
+      </div>
+    </div>
+    <p class="status" id="status" role="status"></p>
+  </div>
+  <p class="status">This uses signal processing, not AI. It lowers sound that sits in the middle of the stereo picture, so some voice usually remains, backing singers and echoes may stay, and other centred instruments can get quieter. A mono file cannot be separated well. Only use songs you have the right to use.</p>
+</main>
+<footer>GoVibeMix · <nav aria-label="Footer" class="fnav"><a href="about.html">About</a> · <a href="inside.html">What's inside</a> · <a href="faq.html">FAQ</a> · <a href="whatsnew.html">What's new</a> · <a href="blog.html">Blog</a> · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a> · <a href="contact.html">Contact</a></nav></footer>
+<script src="js/quick.js"></script>
+<script src="js/karaoke.js"></script>
+<script src="js/pwa.js"></script>
+</body>
+</html>

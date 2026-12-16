@@ -151,6 +151,7 @@ footer a:hover { color: var(--text); }
   label.ctl:has(input[type=checkbox]) { justify-content: center; }
   label.row:has(> input[type=checkbox]) { flex-wrap: nowrap; } /* long text wraps beside its box, not below it */
   label.row > input[type=checkbox] { flex: none; }
+@media (max-width: 600px), (pointer: coarse) { input[type=checkbox], input[type=radio] { width: 24px; height: 24px; flex: none; } }
 }
 
 /* contrast + heading fixes (white text needs >= 4.5:1) */

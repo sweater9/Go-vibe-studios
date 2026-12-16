@@ -49,7 +49,7 @@ window.GVQuick = (() => {
     const drop = () => { if (url) URL.revokeObjectURL(url); url = null; again.classList.add('hidden'); };
     function set(chosen) {
       run++; stop = true; busy = false; drop(); files = chosen && chosen.length > 1 ? chosen : []; list.replaceChildren(); box.classList.toggle('hidden', !files.length); halt.classList.add('hidden'); go.disabled = false;
-      head.textContent = files.length + ' files chosen. The settings above apply to every one. The details above are for the first file that opens.'; go.textContent = 'Process ' + files.length + ' files and download a ZIP';
+      head.textContent = files.length + ' files chosen. ' + (o.about || 'The settings above apply to every one. The details above are for the first file that opens.'); go.textContent = 'Process ' + files.length + ' files and download a ZIP';
       files.forEach((f) => { const li = el('li'), n = el('span', 'bname', f.name), s = el('span', 'bstate', 'Waiting'); li.append(n, s); list.appendChild(li); });
     }
     async function start() {

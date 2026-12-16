@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loudness match — GoVibeMix</title>
+<meta name="description" content="Bring several songs or episodes to the same loudness in LUFS and save them together as a ZIP. Free, private, and nothing is uploaded.">
+<link rel="canonical" href="https://govibemix.com/loudness">
+<meta name="theme-color" content="#0b0b14">
+<link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="GoVibeMix">
+<meta property="og:title" content="Loudness match — GoVibeMix">
+<meta property="og:description" content="Bring several songs or episodes to the same loudness in LUFS and save them together as a ZIP. Free, private, and nothing is uploaded.">
+<meta property="og:url" content="https://govibemix.com/loudness">
+<meta property="og:image" content="https://govibemix.com/icons/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="css/style.css">
+<script src="js/theme.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<nav class="nav" aria-label="Main">
+  <a class="brand" href="index.html"><img src="icons/favicon.svg" alt="" width="26" height="26">Go<span>Vibe</span>Mix</a>
+  <a class="link" href="studio.html">Studio</a>
+  <a class="link" href="editor.html">Audio Editor</a>
+  <a class="link" href="video.html">Video</a>
+  <a class="link" href="dj.html">DJ</a>
+  <a class="link" href="lessons.html">Learn</a>
+  <a class="link" href="index.html#tools">All tools</a>
+</nav>
+
+<main id="main" tabindex="-1" class="wrap">
+  <h1>Loudness match</h1>
+  <p class="lead">Make a set of songs or episodes play at the same loudness. Choose a target, add your files and save them together. Nothing is uploaded.</p>
+  <div class="panel">
+    <label class="ctl" style="max-width:360px">Target loudness<select id="target"><option value="-14">−14 LUFS, music streaming</option><option value="-16">−16 LUFS, podcasts</option><option value="-19">−19 LUFS, quieter speech</option><option value="-23">−23 LUFS, European broadcast</option></select></label>
+    <div class="drop" id="drop" data-input="file" role="button" tabindex="0" style="margin-top:12px"><strong>Drop audio files here</strong> or press to choose<p class="status">Choose several at once. MP3, WAV, OGG, M4A and more.</p></div>
+    <input type="file" id="file" accept="audio/*,.m4a,.mp3,.wav,.aac,.ogg,.opus,.flac,.caf,.aif,.aiff,.3gp,.amr,video/mp4" multiple hidden aria-label="Audio files to match">
+    <div id="work" class="hidden">
+      <div class="row" style="margin-top:12px;align-items:flex-end">
+        <label class="ctl" style="min-width:0">Format<select id="fmt"><option value="mp3">MP3</option><option value="wav">WAV</option></select></label>
+        <button class="btn primary" id="go">Match and save</button><button class="btn mini" id="again">Choose other files</button>
+      </div>
+    </div>
+    <p class="status" id="status" role="status"></p>
+  </div>
+  <p class="status">Peaks are held at −1 dB true peak. A very quiet file with sharp peaks may be limited or land a little under the target, and its line will say so. Files with more than two channels are saved as their first two. For tone and dynamics use the <a href="master.html">Mastering tool</a>.</p>
+</main>
+<footer>GoVibeMix · <nav aria-label="Footer" class="fnav"><a href="about.html">About</a> · <a href="inside.html">What's inside</a> · <a href="faq.html">FAQ</a> · <a href="whatsnew.html">What's new</a> · <a href="blog.html">Blog</a> · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a> · <a href="contact.html">Contact</a></nav></footer>
+<script src="js/zip.js"></script>
+<script src="js/quick.js"></script>
+<script src="js/master-dsp.js"></script>
+<script src="js/loudness.js"></script>
+<script src="js/pwa.js"></script>
+</body>
+</html>

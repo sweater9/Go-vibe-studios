@@ -13,7 +13,7 @@ from html.parser import HTMLParser
 from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PAGES = ["index", "tuner", "tomidi", "practice", "vocals", "synth", "reference", "repair", "rhythm", "editor", "video", "dj", "lessons", "learn-music", "convert", "bpm", "record", "studio", "master", "keys", "samples", "metronome", "looper", "chords", "visualizer", "cutter", "booster", "slowed", "pitch", "silence", "djedit", "whatsnew", "mono", "bleep", "open", "video-split", "audio-split", "check", "tags", "tone", "tempo", "earfix", "tapgrid", "shorts", "video-to-audio", "audio", "about", "inside", "faq", "blog", "blog-beatmatching", "blog-camelot", "blog-record-mix", "blog-slowed-reverb", "blog-change-key", "blog-cut-mp3", "blog-tune-guitar", "blog-audio-to-midi", "blog-louder", "blog-clean-audio", "blog-vertical-video", "privacy", "terms", "contact"]
+PAGES = ["index", "tuner", "tomidi", "practice", "vocals", "synth", "reference", "repair", "rhythm", "editor", "video", "dj", "lessons", "learn-music", "convert", "bpm", "record", "studio", "master", "keys", "samples", "metronome", "looper", "chords", "visualizer", "cutter", "booster", "slowed", "pitch", "silence", "djedit", "whatsnew", "mono", "bleep", "open", "video-split", "audio-split", "check", "tags", "tone", "tempo", "earfix", "tapgrid", "karaoke", "loudness", "chapters", "shorts", "video-to-audio", "audio", "about", "inside", "faq", "blog", "blog-beatmatching", "blog-camelot", "blog-record-mix", "blog-slowed-reverb", "blog-change-key", "blog-cut-mp3", "blog-tune-guitar", "blog-audio-to-midi", "blog-louder", "blog-clean-audio", "blog-vertical-video", "privacy", "terms", "contact"]
 FAILS, PASSES = [], 0
 
 
@@ -1735,6 +1735,51 @@ def test_tapgrid(browser, base):
     pg.click("#clr"); check("tap: Clear taps removes the grid", pg.evaluate("() => __tg.taps.length") == 0 and pg.inner_text("#tbl") == "")
     pg.click("#dl"); check("tap: saving with no grid explains what to do", "Tap a few beats" in pg.inner_text("#status"))
     check("tap: no script errors", not errs, str(errs[:3]))
+    ctx.close()
+
+
+def test_newtools(browser, base):
+    print("karaoke, loudness match, chapters")
+    errs = []
+    ctx, pg = new_page(browser, errs)
+    # a short stereo song: bass and a "voice" in the middle, a guitar on the left only; and a quiet and a loud tone
+    make = """window.mkwav = (name, secs, fn) => { const r = 22050, n = r * secs, d = new Int16Array(n * 2); for (let i = 0; i < n; i++) { const [a, b] = fn(i / r); d[i * 2] = a * 32000; d[i * 2 + 1] = b * 32000; }
+      const h = new DataView(new ArrayBuffer(44)), w = (o, t) => { for (let i = 0; i < t.length; i++) h.setUint8(o + i, t.charCodeAt(i)); }; w(0, 'RIFF'); h.setUint32(4, 36 + n * 4, true); w(8, 'WAVEfmt '); h.setUint32(16, 16, true); h.setUint16(20, 1, true); h.setUint16(22, 2, true); h.setUint32(24, r, true); h.setUint32(28, r * 4, true); h.setUint16(32, 4, true); h.setUint16(34, 16, true); w(36, 'data'); h.setUint32(40, n * 4, true);
+      return new File([h.buffer, d.buffer], name, { type: 'audio/wav' }); }; window.S = (f, t) => Math.sin(2 * Math.PI * f * t);"""
+    pg.goto(base + "karaoke.html?gvtest"); pg.evaluate(make)
+    r = pg.evaluate("""async () => { await __kar.open(mkwav('song.wav', 6, (t) => { const c = 0.2 * S(60, t) + 0.25 * S(1000, t); return [c + 0.2 * S(330, t), c]; }));
+      const at = (d, f) => { const sr = d.length / 6; let re = 0, im = 0; for (let i = 3000; i < d.length - 3000; i++) { const a = 2 * Math.PI * f * i / sr; re += d[i] * Math.cos(a); im += d[i] * Math.sin(a); } return Math.hypot(re, im) / d.length; };
+      const off = __kar.mix(0)[0], full = __kar.mix(1)[0]; return { v0: at(off, 1000), v1: at(full, 1000), g0: at(off, 330), g1: at(full, 330), b0: at(off, 60), b1: at(full, 60) }; }""")
+    check("karaoke: the centred voice drops to under a third", r["v0"] < r["v1"] / 3, str(r))
+    check("karaoke: bass and the side instrument stay", r["g0"] > 0.8 * r["g1"] and r["b0"] > 0.8 * r["b1"], str(r))
+    pg.click("#play"); check("karaoke: preview starts", "Stop" in pg.inner_text("#play")); pg.click("#play"); check("karaoke: the same button stops it", "Preview" in pg.inner_text("#play"))
+    pg.select_option("#fmt", "wav")
+    with pg.expect_download() as dl:
+        pg.click("#go")
+    check("karaoke: saves a file named for the song", dl.value.suggested_filename == "song karaoke.wav", dl.value.suggested_filename)
+    pg.goto(base + "loudness.html?gvtest"); pg.evaluate(make)
+    with pg.expect_download(timeout=30000) as dl:
+        r = pg.evaluate("""async () => { const tone = (n, a) => mkwav(n, 5, (t) => [a * S(997, t), a * S(997, t)]); const q = tone('quiet.wav', 0.03), l = tone('loud.wav', 0.7); document.getElementById('fmt').value = 'wav';
+          await __loud.open(q, [q, l]); const out = await __loud.batch.start(); const M = async (blob) => { const b = await GVQuick.decode(new File([blob], 'x.wav')); return GVMaster.loudness([b.getChannelData(0).slice(), b.getChannelData(1).slice()], b.sampleRate).lufs; };
+          return { names: out.entries.map((e) => e.name), lufs: [await M(out.entries[0].blob), await M(out.entries[1].blob)] }; }""")
+    check("loudness: a quiet and a loud file both land within 0.5 of -14 LUFS", all(abs(x + 14) < 0.5 for x in r["lufs"]), str(r))
+    check("loudness: the ZIP holds both", r["names"] == ["quiet matched.wav", "loud matched.wav"] and dl.value.suggested_filename == "GoVibeMix loudness.zip", str(r["names"]))
+    pg.goto(base + "chapters.html?gvtest"); pg.evaluate(make)
+    r = pg.evaluate("""() => { const C = __chap; return { p: ['90', '1:30', '1:02:03', '1:75', 'x', ''].map(C.parse), f: [0, 90, 3723].map(C.fmt) }; }""")
+    check("chapters: times are read and written", r["p"] == [90, 90, 3723, None, None, None] and r["f"] == ["0:00", "1:30", "1:02:03"], str(r))
+    pg.click("#mark"); check("chapters: Mark without a file explains what to do", "Choose a recording" in pg.inner_text("#status"))
+    for t in ("0:00", "4:10", "2:05"):
+        pg.click("#add"); pg.evaluate("(t) => { const x = document.activeElement; x.value = t; x.dispatchEvent(new Event('change')); }", t)
+    pg.fill("#list li:nth-child(2) input[aria-label^=Title]", '=Second "song"')
+    check("chapters: lines are sorted by time and named", pg.inner_text("#out") == '0:00 Part 1\n2:05 =Second "song"\n4:10 Part 3', pg.inner_text("#out"))
+    pg.select_option("#fmt", "cue"); cue = pg.inner_text("#out"); check("chapters: CUE sheet", "TRACK 02 AUDIO" in cue and "INDEX 01 02:05:00" in cue and "TITLE \"=Second 'song'\"" in cue, cue)
+    pg.select_option("#fmt", "csv"); check("chapters: CSV quotes titles and defuses formulas", "2:05,125,\"'=Second \"\"song\"\"\"" in pg.inner_text("#out"), pg.inner_text("#out"))
+    pg.reload(); check("chapters: the list is still there after a reload", pg.locator("#list li").count() == 3)
+    pg.evaluate(make); pg.evaluate("() => __chap.open(mkwav('mix.wav', 20, (t) => [0.1 * S(440, t), 0]))"); pg.wait_for_function("() => document.getElementById('player').duration > 19")
+    pg.evaluate("() => { document.getElementById('player').currentTime = 12; document.activeElement.blur(); }"); pg.keyboard.press("m")
+    check("chapters: the M key marks the playing time", pg.evaluate("() => __chap.rows.some((r) => r.t === 12)"))
+    pg.on("dialog", lambda d: d.accept()); pg.click("#clear"); check("chapters: Clear empties the list", pg.locator("#list li").count() == 0)
+    check("new tools: no script errors", not errs, str(errs[:3]))
     ctx.close()
 
 
@@ -5076,7 +5121,7 @@ def test_awake(browser, base):
     ctx.close()
 
 
-TESTS = (test_pages, test_a11y, test_editor, test_dj, test_dj_extras, test_dj_four, test_stems, test_grid, test_controls, test_console, test_backup_history, test_tools, test_editor_dsp, test_denoise, test_record, test_studio, test_mixer, test_midi, test_sig_markers, test_studio_rec, test_tempo, test_earfix, test_tapgrid, test_shorts, test_platforms, test_master, test_keys_samples, test_desktop, test_learn, test_home, test_views, test_lessons, test_video, test_video_music, test_video_split, test_audio_split, test_video_pro, test_video_basics, test_video_more, test_spectrogram, test_metronome, test_looper, test_chords, test_visualizer, test_quicktools, test_pitchtools, test_utilities, test_audio, test_tags, test_videohub, test_workspace, test_session, test_tuner_midi, test_practice, test_vocals, test_synth, test_roll_plus, test_automation, test_autodj, test_transitions, test_automix_pro, test_keylock, test_mixmaker_pro, test_setrecord, test_preview, test_energy, test_mixpoints, test_djedit, test_libexport, test_setmap, test_demotracks, test_automix_view, test_demolink, test_toolsearch, test_share_link, test_favorites, test_flows, test_heropads, test_themes, test_reference, test_repair, test_rhythm, test_export_speed, test_djimport, test_mixmaker, test_batch, test_bleep, test_open_file, test_awake, test_offline)
+TESTS = (test_pages, test_a11y, test_editor, test_dj, test_dj_extras, test_dj_four, test_stems, test_grid, test_controls, test_console, test_backup_history, test_tools, test_editor_dsp, test_denoise, test_record, test_studio, test_mixer, test_midi, test_sig_markers, test_studio_rec, test_tempo, test_earfix, test_tapgrid, test_newtools, test_shorts, test_platforms, test_master, test_keys_samples, test_desktop, test_learn, test_home, test_views, test_lessons, test_video, test_video_music, test_video_split, test_audio_split, test_video_pro, test_video_basics, test_video_more, test_spectrogram, test_metronome, test_looper, test_chords, test_visualizer, test_quicktools, test_pitchtools, test_utilities, test_audio, test_tags, test_videohub, test_workspace, test_session, test_tuner_midi, test_practice, test_vocals, test_synth, test_roll_plus, test_automation, test_autodj, test_transitions, test_automix_pro, test_keylock, test_mixmaker_pro, test_setrecord, test_preview, test_energy, test_mixpoints, test_djedit, test_libexport, test_setmap, test_demotracks, test_automix_view, test_demolink, test_toolsearch, test_share_link, test_favorites, test_flows, test_heropads, test_themes, test_reference, test_repair, test_rhythm, test_export_speed, test_djimport, test_mixmaker, test_batch, test_bleep, test_open_file, test_awake, test_offline)
 
 
 def main():
