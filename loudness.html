@@ -40,6 +40,7 @@
     <div class="drop" id="drop" data-input="file" role="button" tabindex="0" style="margin-top:12px"><strong>Drop audio files here</strong> or press to choose<p class="status">Choose several at once. MP3, WAV, OGG, M4A and more.</p></div>
     <input type="file" id="file" accept="audio/*,.m4a,.mp3,.wav,.aac,.ogg,.opus,.flac,.caf,.aif,.aiff,.3gp,.amr,video/mp4" multiple hidden aria-label="Audio files to match">
     <div id="work" class="hidden">
+      <div class="row" id="pv" style="margin-top:12px"><button class="btn" id="play">▶ Hear matched</button><button class="btn" id="orig">Hear the original</button></div>
       <div class="row" style="margin-top:12px;align-items:flex-end">
         <label class="ctl" style="min-width:0">Format<select id="fmt"><option value="mp3">MP3</option><option value="wav">WAV</option></select></label>
         <button class="btn primary" id="go">Match and save</button><button class="btn mini" id="again">Choose other files</button>

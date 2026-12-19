@@ -1764,6 +1764,9 @@ def test_newtools(browser, base):
           return { names: out.entries.map((e) => e.name), lufs: [await M(out.entries[0].blob), await M(out.entries[1].blob)] }; }""")
     check("loudness: a quiet and a loud file both land within 0.5 of -14 LUFS", all(abs(x + 14) < 0.5 for x in r["lufs"]), str(r))
     check("loudness: the ZIP holds both", r["names"] == ["quiet matched.wav", "loud matched.wav"] and dl.value.suggested_filename == "GoVibeMix loudness.zip", str(r["names"]))
+    pg.goto(base + "loudness.html?gvtest"); pg.evaluate(make)
+    pv = pg.evaluate("""async () => { const q = mkwav('quiet.wav', 3, (t) => [0.03 * S(997, t), 0.03 * S(997, t)]); await __loud.open(q, [q]); await __loud.preview(false); const a = __loud.playing; await __loud.preview(false); const b = __loud.playing; await __loud.preview(true); const c = __loud.playing; await __loud.preview(true); return { a, b, c, d: __loud.playing, pv: !document.getElementById('pv').classList.contains('hidden') }; }""")
+    check("loudness: single file can be heard matched, original, and stopped", pv["a"] and not pv["b"] and pv["c"] and not pv["d"] and pv["pv"], str(pv))
     pg.goto(base + "chapters.html?gvtest"); pg.evaluate(make)
     r = pg.evaluate("""() => { const C = __chap; return { p: ['90', '1:30', '1:02:03', '1:75', 'x', ''].map(C.parse), f: [0, 90, 3723].map(C.fmt) }; }""")
     check("chapters: times are read and written", r["p"] == [90, 90, 3723, None, None, None] and r["f"] == ["0:00", "1:30", "1:02:03"], str(r))
@@ -2846,7 +2849,7 @@ def test_video_pro(browser, base):
     ev("() => { window.VideoEncoder = window.__RealVE; }")
     check("a stalled video encoder falls back to real time instead of hanging", stall and stall.startswith("video/") and tstall < 40, f"{stall} after {tstall:.1f} s: {pg.inner_text('#status')}")
     pg.select_option("#xfmt", "webm"); wb = ev("async () => { const b = await __ve.exportVideo(); return b && b.type; }")
-    check("choosing WebM gives a WebM file", wb == "video/webm", str(wb))
+    check("choosing WebM gives a WebM file", bool(wb) and wb.startswith("video/webm"), str(wb))
     pg.select_option("#xfmt", "wav"); wv = ev("""async () => { const b = await __ve.exportVideo(); if (!b) return null; const u = new Uint8Array(await b.arrayBuffer()); return { type: b.type, riff: String.fromCharCode(...u.slice(0, 4)), size: b.size }; }""")
     check("audio only export writes a stereo WAV of the whole timeline", wv and wv["type"] == "audio/wav" and wv["riff"] == "RIFF" and abs(wv["size"] - (44 + T * 48000 * 4)) < 20000, str(wv))
     pg.select_option("#xfmt", "auto")
@@ -5141,7 +5144,7 @@ def main():
             try:
                 t(browser, base)
             except Exception as e:  # a crashed suite is a failure, not a skip
-                check(f"{t.__name__} ran to completion", False, repr(e)[:300])
+                import traceback; traceback.print_exc(); check(f"{t.__name__} ran to completion", False, repr(e)[:300])
         browser.close()
     srv.shutdown()
     print(f"\n{PASSES} checks passed, {len(FAILS)} failed")
