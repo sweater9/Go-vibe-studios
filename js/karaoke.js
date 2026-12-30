@@ -47,9 +47,9 @@
     $(original ? 'orig' : 'play').textContent = '❚❚ Stop';
   }
   async function save() {
-    if (!parts) return; $('go').disabled = true; say('Processing…'); await new Promise((r) => setTimeout(r, 20));
+    if (!parts) return; $('go').disabled = true; if (window.GVAwake) GVAwake.set('karaoke', true); say('Processing…'); await new Promise((r) => setTimeout(r, 20));
     try { const f = $('fmt').value, blob = await Q.encode(mix(), parts.rate, f, 192, (x) => say('Encoding MP3… ' + Math.round(x * 100) + '%')); Q.save(blob, name + ' karaoke.' + f); say('Saved ' + name + ' karaoke.' + f + '.'); }
-    catch (e) { say('Could not save: ' + e.message); } finally { $('go').disabled = false; }
+    catch (e) { say('Could not save: ' + e.message); } finally { $('go').disabled = false; if (window.GVAwake) GVAwake.set('karaoke', false); }
   }
   Q.hook($('drop'), open);
   $('voice').addEventListener('input', readout); readout();

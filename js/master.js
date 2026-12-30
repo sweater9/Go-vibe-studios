@@ -40,7 +40,7 @@
   }
 
   async function run() {
-    if (!orig || busy) return; busy = true; $('go').disabled = true; $('busy').textContent = 'Mastering…'; stop();
+    if (!orig || busy) return; busy = true; $('go').disabled = true; if (window.GVAwake) GVAwake.set('master', true); $('busy').textContent = 'Mastering…'; stop();
     const opts = { targetLufs: +$('target').value, ceiling: +$('ceil').value, bass: +$('bass').value, treble: +$('treble').value, glue: +$('glue').value / 100, width: +$('width').value / 100, releaseMs: +$('rel').value };
     try {
       const chans = chansOf(orig), r = await call({ op: 'master', chans, rate: orig.sampleRate, opts }, chans.map((c) => c.buffer));
@@ -48,7 +48,7 @@
       $('m_gain').textContent = (r.gainDb >= 0 ? '+' : '') + num(r.gainDb) + ' dB / ' + num(r.maxReduction) + ' dB';
       $('aMast').disabled = false; $('save').disabled = false; setWhich('m'); $('busy').textContent = 'Done. Now at ' + num(mRes.lufs) + ' LUFS, true peak ' + num(mRes.truePeakDb) + ' dBTP.' + (r.maxReduction > 8 ? ' The limiter is working hard, which can flatten the sound.' : '');
     } catch (e) { $('busy').textContent = 'Mastering failed: ' + (e.message || e); }
-    busy = false; $('go').disabled = false;
+    busy = false; $('go').disabled = false; if (window.GVAwake) GVAwake.set('master', false); 
   }
 
   /* ---------- A/B playback ---------- */

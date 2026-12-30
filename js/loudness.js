@@ -41,12 +41,12 @@
     batch.set(many); stopP(); $('go').classList.toggle('hidden', !!many); $('pv').classList.toggle('hidden', !!many); $('work').classList.remove('hidden'); $('drop').classList.add('hidden'); say(many ? 'Choose a target, then press the button below.' : f.name + ' chosen.');
   }
   async function save() {
-    if (!first) return; $('go').disabled = true; say('Measuring…');
+    if (!first) return; $('go').disabled = true; if (window.GVAwake) GVAwake.set('loudness', true); say('Measuring…');
     try {
       const b = await Q.decode(first); await new Promise((r) => setTimeout(r, 20));
       const out = await match(b, target()), f = $('fmt').value, blob = await Q.encode(out.chs, out.rate, f, 192, (x) => say('Encoding MP3… ' + Math.round(x * 100) + '%'));
       Q.save(blob, name + ' matched.' + f); say(out.note + '. Saved ' + name + ' matched.' + f + '.');
-    } catch (e) { say('Could not save: ' + e.message); } finally { $('go').disabled = false; }
+    } catch (e) { say('Could not save: ' + e.message); } finally { $('go').disabled = false; if (window.GVAwake) GVAwake.set('loudness', false); }
   }
   Q.hook($('drop'), open);
   $('play').onclick = () => preview(false); $('orig').onclick = () => preview(true); $('target').onchange = stopP; $('go').onclick = save; $('again').onclick = () => { stopP(); first = null; dec = null; mcache = null; batch.set(null); $('work').classList.add('hidden'); $('drop').classList.remove('hidden'); say(''); };

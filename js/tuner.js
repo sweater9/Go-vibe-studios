@@ -36,6 +36,16 @@
   function stop() { clearInterval(timer); timer = 0; if (window.GVAwake) GVAwake.set('tuner', false); if (stream) stream.getTracks().forEach((t) => t.stop()); stream = null; $('go').textContent = 'Start tuning'; $('go').setAttribute('aria-pressed', 'false'); $('status').textContent = 'Stopped.'; show(null); }
   $('go').onclick = () => (timer ? stop() : start()); $('inst').onchange = strings; $('a4').onchange = () => { $('a4').value = a4(); };
   window.addEventListener('pagehide', () => { stop(); stopTone(); });
+  /* pitch pipe: every note of the octave from C4, played as a steady tone */
+  const PIPE = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
+  PIPE.forEach((n, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn mini'; b.textContent = n; b.setAttribute('aria-label', 'Play ' + n + ' as a reference tone'); b.onclick = () => ref(60 + i, b); $('pipe').appendChild(b); });
+  /* tap tempo: the average gap of the last taps; a pause of two seconds starts again */
+  let taps = [];
+  $('tap').onclick = () => {
+    const t = performance.now(); if (taps.length && t - taps[taps.length - 1] > 2000) taps = []; taps.push(t); if (taps.length > 8) taps.shift();
+    if (taps.length < 2) { $('tapbpm').textContent = 'Keep tapping'; return; }
+    const bpm = 60000 / ((taps[taps.length - 1] - taps[0]) / (taps.length - 1)); $('tapbpm').textContent = Math.round(bpm) + ' BPM';
+  };
   strings(); show(null);
   if (/[?&]gvtest\b/.test(location.search)) window.__tuner = { show, strings, get running() { return !!timer; } };
 })();

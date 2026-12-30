@@ -9,6 +9,7 @@
     const sess = window.GVSession ? GVSession.label() : '';
     if (!recent.length && !projects.length && !lib && !sess) { box.hidden = true; return; }
     box.replaceChildren(); const head = el('div', 'gh'); head.append(el('h2', null, 'My workspace'), el('p', null, 'Saved only in this browser. Nothing is uploaded.')); box.append(head);
+    if (recent.length) { const go = el('a', 'btn primary', 'Continue: ' + recent[0].t + ' \u2192'); go.href = recent[0].h; go.id = 'wscontinue'; head.append(go); }
     const rows = el('div', 'wsgrid');
     if (sess) { const c = el('div', 'wscol'); c.append(el('h3', null, 'Your session')); c.append(el('p', null, sess)); c.append(el('p', 'status', 'Metronome, Looper, Samples, Keys and the Studio start from this.')); const b = el('button', 'btn mini', 'Clear'); b.type = 'button'; b.onclick = () => { GVSession.clear(); build(); }; c.append(b); rows.append(c); }
     if (recent.length) { const c = el('div', 'wscol'); c.append(el('h3', null, 'Recently used')); const u = el('div', 'chips'); recent.slice(0, 5).forEach((x) => { const a = el('a', null, x.t); a.href = x.h; u.append(a); }); c.append(u); const clr = el('button', 'wsclear', 'Clear recent tools'); clr.type = 'button'; clr.addEventListener('click', () => { try { localStorage.removeItem('govibe.recent'); } catch (_) { /* nothing to clear */ } build(); }); c.append(clr); rows.append(c); }

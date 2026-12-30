@@ -51,7 +51,20 @@
     try { localStorage.setItem('govibe.loop', JSON.stringify({ bpm: +$('dbpm').value, bars: 4, spec: { type: 'drum', name: 'Home beat', grid: g, swing: 0 } })); location.href = 'studio.html?from=samples'; } catch (_) { location.href = 'studio.html'; }
   };
 
-  load('Boom bap');
+  /* a beat link keeps the whole pattern in the address after the #, so nothing is stored or sent anywhere */
+  const hex = (n) => ROWS.map(([r]) => grid[r].reduce((a, v, i) => a | (v ? 1 << i : 0), 0).toString(16).padStart(4, '0')).join('');
+  function fromHash() {
+    const m = /[#&]beat=(\d{2,3})-([0-9a-f]{16})(?:&|$)/.exec(location.hash); if (!m) return false;
+    const bpm = Math.max(60, Math.min(200, +m[1])); ROWS.forEach(([n], r) => { const v = parseInt(m[2].slice(r * 4, r * 4 + 4), 16); grid[n] = Array.from({ length: 16 }, (_, i) => (v >> i) & 1); });
+    $('dbpm').value = bpm; $('dbpmv').textContent = bpm; paint(); stat(); return true;
+  }
+  const sh = $('dshare');
+  if (sh) sh.onclick = async () => {
+    const url = location.origin + location.pathname + '#beat=' + $('dbpm').value + '-' + hex();
+    try { await navigator.clipboard.writeText(url); $('dstat').textContent = 'Link copied. Anyone who opens it hears this beat.'; }
+    catch (_) { history.replaceState(null, '', '#beat=' + $('dbpm').value + '-' + hex()); $('dstat').textContent = 'The address bar now holds this beat. Copy it to share.'; }
+  };
+  if (!fromHash()) load('Boom bap');
   window.addEventListener('pagehide', stop);
 
   /* the coloured line above each group draws in when it scrolls into view */

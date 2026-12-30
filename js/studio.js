@@ -357,16 +357,16 @@
     ensureCtx(); const range = $('xrange').value, fmt = $('xfmt').value; let from = 0, to = Core.projectEnd(P);
     if (fmt === 'mid') { if (!GVMidi.hasNotes(P)) return say('There are no keys or drum clips to export as MIDI. Audio tracks cannot become MIDI.'); dl(new Blob([GVMidi.write(P)], { type: 'audio/midi' }), (P.name.replace(/[^\w\- ]+/g, '_') || 'project') + '.mid'); return say('MIDI file downloaded: one track per keys or drum track, with tempo' + (P.markers && P.markers.length ? ' and markers' : '') + '. Audio tracks are not included.'); }
     if (range === 'loop') { from = P.loop.a; to = P.loop.b; } if (!(to > from)) return say('Nothing to export yet. Add some clips first.');
-    $('xgo').disabled = true; say('Rendering…');
+    $('xgo').disabled = true; if (window.GVAwake) GVAwake.set('studio-export', true); say('Rendering…');
     try {
       const buf = await Core.render(P, buffers, { from, to, rate: ctx.sampleRate, onProgress: (x) => say('Rendering… ' + Math.round(x * 100) + '%') }), safe = (P.name.replace(/[^\w\- ]+/g, '_') || 'mix');
       if (fmt === 'mp3') dl(await Core.mp3Blob(buf, 192, (x) => say('Encoding the MP3… ' + Math.round(x * 100) + '%')), safe + '.mp3'); else dl(Core.wavBlob(buf, fmt === 'wav24' ? 24 : 16), safe + '.wav'); say('Export downloaded.');
-    } catch (e) { say('Export failed: ' + e.message); } finally { $('xgo').disabled = false; }
+    } catch (e) { say('Export failed: ' + e.message); } finally { $('xgo').disabled = false; if (window.GVAwake) GVAwake.set('studio-export', false); }
   }
   async function exportStems() {
-    ensureCtx(); const to = Core.projectEnd(P); if (!(to > 0) || !P.tracks.length) return say('Nothing to export yet.'); $('xstems').disabled = true; say('Rendering each track…'); const entries = [], used = {};
+    ensureCtx(); const to = Core.projectEnd(P); if (!(to > 0) || !P.tracks.length) return say('Nothing to export yet.'); $('xstems').disabled = true; if (window.GVAwake) GVAwake.set('studio-export', true); say('Rendering each track…'); const entries = [], used = {};
     try { for (const t of P.tracks) { if (!t.clips.length) continue; const buf = await Core.render(P, buffers, { from: 0, to, rate: ctx.sampleRate, onlyTrack: t.id }); let n = t.name.replace(/[^\w\- ]+/g, '_') || 'track'; used[n] = (used[n] || 0) + 1; if (used[n] > 1) n += ' (' + used[n] + ')'; entries.push({ name: n + '.wav', blob: Core.wavBlob(buf, 16) }); } dl(await GVZip.write(entries), (P.name.replace(/[^\w\- ]+/g, '_') || 'stems') + '-stems.zip'); say('Stems downloaded: one WAV per track, all the same length.'); }
-    catch (e) { say('Export failed: ' + e.message); } finally { $('xstems').disabled = false; }
+    catch (e) { say('Export failed: ' + e.message); } finally { $('xstems').disabled = false; if (window.GVAwake) GVAwake.set('studio-export', false); }
   }
   $('xgo').onclick = exportMix; $('xstems').onclick = exportStems;
 

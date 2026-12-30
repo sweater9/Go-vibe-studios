@@ -48,10 +48,10 @@
     it.blob = blob; it.url = URL.createObjectURL(blob); it.out = base(it.file.name) + '.' + opt.fmt; it.state = 'Done'; it.err = false; render();
   }
   async function run() {
-    if (busy || !items.length) return; busy = true; $('go').disabled = true;
+    if (busy || !items.length) return; busy = true; $('go').disabled = true; if (window.GVAwake) GVAwake.set('convert', true); 
     const opt = { fmt: $('fmt').value, kbps: +$('kbps').value, rate: +$('rate').value || 0, mono: $('chan').value === 'mono' };
     try { for (const it of items) { if (it.blob && it.opt === JSON.stringify(opt)) continue; it.opt = JSON.stringify(opt); try { await convertOne(it, opt); } catch (e) { it.state = 'Failed: ' + e.message; it.err = true; render(); } } }
-    finally { busy = false; $('go').disabled = false; }
+    finally { busy = false; $('go').disabled = false; if (window.GVAwake) GVAwake.set('convert', false); }
     const ok = items.filter((i) => i.blob).length; say(ok + ' of ' + items.length + ' converted.'); render();
   }
   function render() {

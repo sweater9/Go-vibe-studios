@@ -95,9 +95,9 @@
   Q.hook($('drop'), load);
   $('sens').onchange = async () => { if (!orig) return; found = await analyse(orig.chs, rate, { k: +$('sens').value }); report(found); };
   $('fix').onclick = async () => {
-    if (!orig || !found) return; $('fix').disabled = true; say('Repairing…');
+    if (!orig || !found) return; $('fix').disabled = true; if (window.GVAwake) GVAwake.set('repair', true); say('Repairing…');
     try { const r = await repair(orig.chs, rate, found, { dc: $('ck-dc').checked, clicks: $('ck-clicks').checked, hum: $('ck-hum').checked ? +$('humhz').value : 0, clip: $('ck-clip').checked }); fixed = { chs: r.chs, rate }; const ul = $('fixlog'); ul.replaceChildren(); r.log.forEach((t) => { const li = document.createElement('li'); li.textContent = t; ul.appendChild(li); }); $('after').hidden = false; say('Done. Compare the original and the repaired version below.'); controls(); }
-    catch (e) { say('Repair failed: ' + e.message); } finally { $('fix').disabled = false; }
+    catch (e) { say('Repair failed: ' + e.message); } finally { $('fix').disabled = false; if (window.GVAwake) GVAwake.set('repair', false); }
   };
   /* A/B */
   const cur = () => (which === 'fixed' && fixed ? fixed : orig);
