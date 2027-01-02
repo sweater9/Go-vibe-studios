@@ -2321,10 +2321,12 @@ def test_lessons(browser, base):
     check("lesson progress survives reload", pg.inner_text("#ptext").startswith("2 of 10") and pg.is_checked('[data-done="bpm"]'))
     pg.click("#tstart")
     pg.wait_for_timeout(500)
-    best = pg.evaluate("""() => { const s = document.getElementById('padj'); let best = null;
+    # each press of Start picks a new random offset, so hold the random numbers still while scanning the slider;
+    # otherwise the scan compares 201 different rounds and only finds a near perfect match by luck
+    best = pg.evaluate("""() => { const real = Math.random; Math.random = () => 0.7; const s = document.getElementById('padj'); let best = null;
       for (let v = -10; v <= 10.0001; v += 0.1) { s.value = v.toFixed(1); s.oninput(); document.getElementById('tcheck').click();
         const e = parseFloat(document.getElementById('tmsg').textContent.match(/off by ([0-9.]+)/)[1]), st = document.getElementById('stars').textContent;
-        if (!best || e < best.e) best = { e, st }; document.getElementById('tstart').click(); } return best; }""")
+        if (!best || e < best.e) best = { e, st }; document.getElementById('tstart').click(); } Math.random = real; return best; }""")
     check("trainer can be won with a perfect adjustment", best["st"] == "★★★" and best["e"] < 0.3, str(best))
     # new DJ lessons
     check("ten lessons now", pg.locator("[data-lesson]").count() == 10)
