@@ -21,7 +21,7 @@
 <script src="js/theme.js"></script>
 <style>
   .vgrid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 16px; align-items: start; }
-  @media (max-width: 900px) { .vgrid { grid-template-columns: 1fr; } }
+  @media (max-width: 900px) { .vgrid { grid-template-columns: 1fr; } .vgrid > section { display: contents; } .vgrid #hubfiles { order: -1; margin-top: 0; } } /* one column: "Your footage" comes first, then the preview, Export and the tabs */
   canvas#cv { width: 100%; height: auto; background: #000; border-radius: 10px; border: 1px solid var(--line); display: block; }
   .clip { border: 1px solid var(--line); border-radius: 10px; padding: 10px; margin-top: 8px; background: var(--panel-2); }
   .clip .nm { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 6px; }

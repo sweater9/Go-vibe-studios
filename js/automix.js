@@ -67,15 +67,32 @@
   }
   A.queueAdd = (buf, name, pre) => { addBuffer(buf, name, pre); say(queue.length + ' track' + (queue.length === 1 ? '' : 's') + ' in the queue.'); };
   $('amadd').onclick = () => $('amfile').click();
-  const demoGo = async () => {
+  /* onReady runs once the first two demo tracks are queued, so the demo can start while the third is still being made */
+  const demoGo = async (onStep, onReady) => {
     if (S.on) return say('Stop Automix before adding tracks.'); const b = $('amdemo'); b.disabled = true;
-    try { for (let i = 0; i < GVDemo.count; i++) { say('Making demo track ' + (i + 1) + ' of ' + GVDemo.count + '…'); const d = await GVDemo.make(i); await addBuffer(d.buf, d.name, d.pre); }
-      say('Three demo tracks are in the queue. Press Start Automix and listen to how it mixes them: they are made on your device, not recordings.'); }
-    catch (e) { say('Could not make the demo tracks: ' + e.message); }
+    try { for (let i = 0; i < GVDemo.count; i++) { const m = 'Making demo track ' + (i + 1) + ' of ' + GVDemo.count + '…'; say(m); if (typeof onStep === 'function') onStep(m); const d = await GVDemo.make(i); await addBuffer(d.buf, d.name, d.pre); if (i === 1 && typeof onReady === 'function') onReady(); }
+      if (!S.on) say('Three demo tracks are in the queue. Press Start Automix and listen to how it mixes them: they are made on your device, not recordings.'); }
+    catch (e) { say('Could not make the demo tracks: ' + e.message); if (typeof onStep === 'function') onStep('Could not make the demo tracks: ' + e.message); }
     b.disabled = false;
   };
-  $('amdemo').onclick = demoGo;
-  if (/[?&]demo\b/.test(location.search)) addEventListener('load', () => { const t = document.getElementById('tab-am'); if (t) t.click(); demoGo(); });
+  $('amdemo').onclick = () => demoGo();
+  /* dj.html?demo (the home page's "Hear Automix" button): a banner at the top of the console shows progress where the visitor is looking,
+     and the mix starts as soon as two demo tracks are ready. If the browser blocks sound until a press, the banner offers one big button. */
+  if (/[?&]demo\b/.test(location.search)) addEventListener('load', () => {
+    const t = document.getElementById('tab-am'); if (t) t.click();
+    const top = document.querySelector('.ctop'), box = document.createElement('div'), txt = document.createElement('span'), go = document.createElement('button');
+    box.className = 'demobanner'; box.setAttribute('role', 'status'); box.style.cssText = 'display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:10px 0;padding:12px 16px;background:var(--panel);border:1px solid var(--accent, #8b5cf6);border-radius:var(--radius, 12px);font-size:15px';
+    go.className = 'btn primary'; go.type = 'button'; go.textContent = '\u25B6 Play the demo mix'; go.disabled = true;
+    txt.textContent = 'Getting the demo ready: making three short tracks on your device…';
+    box.append(txt, go); if (top && top.parentNode) top.parentNode.insertBefore(box, top.nextSibling); else document.body.prepend(box);
+    const playing = () => { txt.textContent = 'Automix is playing the demo. Watch the decks, or scroll down to Automix to change how it mixes.'; go.textContent = '\u25A0 Stop'; go.disabled = false; go.onclick = () => { if (S.on) $('amgo').click(); go.remove(); txt.textContent = 'Demo stopped. Press Start Automix below to play it again.'; }; };
+    const begin = () => { if (!S.on) $('amgo').click(); let n = 0; const w = setInterval(() => { if (S.on) { clearInterval(w); playing(); } else if (++n > 60) clearInterval(w); }, 100); };
+    go.onclick = begin;
+    demoGo((m) => { if (!S.on) txt.textContent = m; }, () => {
+      go.disabled = false;
+      Promise.resolve(ctx.resume()).catch(() => {}).then(() => { if (ctx.state === 'running' && !S.on) begin(); else if (!S.on) { txt.textContent = 'The demo is ready.'; go.focus(); } });
+    });
+  });
   $('amfile').onchange = async () => {
     const files = [...$('amfile').files]; $('amfile').value = '';
     for (const f of files) {

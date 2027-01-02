@@ -219,3 +219,11 @@ html[data-theme=light] .platter { background: repeating-conic-gradient(from 0deg
 html[data-theme=light] .jogcenter { background: #ffffff; border-color: #c3cbdb; }
 html[data-theme=light] input.fader::-webkit-slider-runnable-track, html[data-theme=light] input.xfader::-webkit-slider-runnable-track { background: #c3cbdb; box-shadow: inset 0 0 0 1px #aab4c8; }
 html[data-theme=light] input.fader::-moz-range-track, html[data-theme=light] input.xfader::-moz-range-track { background: #c3cbdb; box-shadow: inset 0 0 0 1px #aab4c8; }
+
+/* phones: keep Record and the decks near the top; MIDI controllers, keyboard shortcuts and four decks need a computer */
+@media (max-width: 600px) {
+  #decks4, #midibtn, #helpbtn, .cmidi { display: none; }
+  .ctop { gap: 8px; padding: 8px 10px; }
+  .ctools { gap: 6px; }
+  .ctools .btn, .ctools select { padding: 6px 10px; font-size: 13px; }
+}

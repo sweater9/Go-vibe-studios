@@ -1806,6 +1806,8 @@ def test_tempo(browser, base):
     ctx, pg = new_page(browser, [])
     pg.goto(base + "metronome.html"); pg.wait_for_timeout(200); pg.goto(base + "bpm.html"); pg.wait_for_timeout(300)
     check("back link points to the last tool", pg.locator("main a:has-text('Back to Metronome')").count() == 1)
+    pg.goto(base + "index.html"); pg.wait_for_timeout(200); pg.goto(base + "tuner.html"); pg.wait_for_timeout(300)
+    check("no back link when the visitor came from the home page", pg.locator("main a:has-text('Back to')").count() == 0)
     ctx.close()
     ctx = browser.new_context(user_agent="Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile/15E148 Safari/604.1", viewport={"width": 390, "height": 844})
     pg = ctx.new_page(); pg.goto(base + "index.html"); pg.wait_for_timeout(300)
@@ -2319,10 +2321,12 @@ def test_lessons(browser, base):
     check("lesson progress survives reload", pg.inner_text("#ptext").startswith("2 of 10") and pg.is_checked('[data-done="bpm"]'))
     pg.click("#tstart")
     pg.wait_for_timeout(500)
-    best = pg.evaluate("""() => { const s = document.getElementById('padj'); let best = null;
+    # each press of Start picks a new random offset, so hold the random numbers still while scanning the slider;
+    # otherwise the scan compares 201 different rounds and only finds a near perfect match by luck
+    best = pg.evaluate("""() => { const real = Math.random; Math.random = () => 0.7; const s = document.getElementById('padj'); let best = null;
       for (let v = -10; v <= 10.0001; v += 0.1) { s.value = v.toFixed(1); s.oninput(); document.getElementById('tcheck').click();
         const e = parseFloat(document.getElementById('tmsg').textContent.match(/off by ([0-9.]+)/)[1]), st = document.getElementById('stars').textContent;
-        if (!best || e < best.e) best = { e, st }; document.getElementById('tstart').click(); } return best; }""")
+        if (!best || e < best.e) best = { e, st }; document.getElementById('tstart').click(); } Math.random = real; return best; }""")
     check("trainer can be won with a perfect adjustment", best["st"] == "★★★" and best["e"] < 0.3, str(best))
     # new DJ lessons
     check("ten lessons now", pg.locator("[data-lesson]").count() == 10)
@@ -4581,6 +4585,7 @@ def test_demolink(browser, base):
     check("the footer links to What's new", pg.locator("footer a[href='whatsnew.html']").count() >= 1)
     pg.goto(base + "dj.html?demo&gvtest"); pg.wait_for_function("() => window.__am && __am.queue.length === 3", timeout=90000)
     check("the shortcut opens Automix with three demo tracks", pg.is_visible("#amdemo") and pg.evaluate("() => __am.queue.length") == 3)
+    check("the demo shows its progress at the top of the console", pg.locator(".demobanner").count() == 1 and pg.locator(".demobanner button").count() <= 1)
     pg.goto(base + "whatsnew.html")
     check("What's new has dated entries", pg.locator("main time").count() >= 3 and "demo tracks" in pg.inner_text("main"))
     dates = pg.eval_on_selector_all("main time", "els => els.map(e => e.dateTime)")
