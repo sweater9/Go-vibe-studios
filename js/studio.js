@@ -146,6 +146,8 @@
       if (t.type === 'audio') { const fi = (c.fadeIn || 0) * pps, fo = (c.fadeOut || 0) * pps; g.strokeStyle = '#ffffffaa'; g.lineWidth = 1; if (fi > 2) { g.beginPath(); g.moveTo(x, y + h); g.lineTo(x + fi, y); g.stroke(); } if (fo > 2) { g.beginPath(); g.moveTo(x + w - fo, y); g.lineTo(x + w, y + h); g.stroke(); } if (isSel) { g.fillStyle = '#fff'; g.fillRect(x + fi - 3, y, 6, 6); g.fillRect(x + w - fo - 3, y, 6, 6); } }
       g.restore(); g.globalAlpha = 1;
     }));
+    /* a keys or drum track with no clips yet: say how to make one, since nothing else on screen does */
+    P.tracks.forEach((t, i) => { if (t.type === 'audio' || t.clips.length) return; g.fillStyle = '#6d738d'; g.font = '13px system-ui, sans-serif'; g.textBaseline = 'middle'; g.fillText('Double click here to add a clip, then write ' + (t.type === 'midi' ? 'notes' : 'steps') + ' below the timeline.', Math.max(12, xOf(0) + 12), RULER + i * LANE + LANE / 2); });
     if (!P.tracks.length) { g.fillStyle = '#6d738d'; g.font = '15px system-ui, sans-serif'; g.textAlign = 'center'; g.fillText('Add a track with the buttons above, or drop audio files here.', W / 2, RULER + 50); g.textAlign = 'left'; }
     const px = xOf(playhead); if (px >= 0 && px <= W) { g.fillStyle = '#fb7185'; g.fillRect(Math.round(px), 0, 2, H); g.beginPath(); g.moveTo(px - 6, 0); g.lineTo(px + 7, 0); g.lineTo(px + 1, 9); g.closePath(); g.fill(); }
     dirty = false;
